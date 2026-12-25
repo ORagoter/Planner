@@ -1,0 +1,807 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Праздник — планировщик сметы</title>
+<style>
+:root{
+  --bg:#f4f3ef;--surface:#fffefa;--ink:#243746;--muted:#75828a;--line:#e4e6e2;
+  --teal:#477d73;--teal-dark:#315f58;--teal-soft:#e8f0ed;--sand:#f5efe3;
+  --red:#b9655e;--red-soft:#f6e8e5;--amber:#9a7743;--amber-soft:#f6f0e2;
+  --shadow:0 12px 32px rgba(27,45,54,.07);--radius:18px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+button,input{font:inherit}
+button{cursor:pointer}
+.wrap{max-width:1180px;margin:0 auto;padding:26px 22px 54px}
+header{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:22px}
+.eyebrow{font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:var(--teal);font-weight:750;margin-bottom:8px}
+h1{font-size:clamp(25px,4vw,36px);line-height:1.08;margin:0 0 8px;letter-spacing:-.04em}
+.subtitle{margin:0;color:var(--muted);max-width:720px;font-size:14px;line-height:1.5}
+.header-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:10px 13px;border-radius:12px;font-size:12px;font-weight:650;transition:.18s ease}
+.btn:hover{border-color:#b9c9c4;transform:translateY(-1px)}
+.btn.primary{background:var(--teal);color:white;border-color:var(--teal)}
+.btn.ghost{background:transparent}
+.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:17px}
+.card-label{color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.card-value{font-size:clamp(22px,3vw,30px);font-weight:800;letter-spacing:-.04em;margin-top:8px;font-variant-numeric:tabular-nums}
+.card-sub{font-size:11px;color:var(--muted);margin-top:5px}
+.hero{background:linear-gradient(130deg,#e7efeb,#f8f6f0);border:1px solid #d6e2dc;border-radius:22px;padding:20px 22px;display:grid;grid-template-columns:1.1fr 1fr;gap:18px;align-items:center;margin-bottom:14px;transition:background .25s,border-color .25s}
+.hero.over{background:var(--red-soft);border-color:#d8a39c;animation:softPulse 1.8s ease-in-out infinite}
+@keyframes softPulse{0%,100%{box-shadow:0 0 0 rgba(185,101,94,0)}50%{box-shadow:0 0 0 7px rgba(185,101,94,.10)}}
+.hero-kicker{font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:var(--teal-dark);font-weight:800}
+.hero.over .hero-kicker{color:var(--red)}
+.hero-amount{font-size:clamp(32px,5vw,47px);font-weight:850;letter-spacing:-.055em;font-variant-numeric:tabular-nums;margin:5px 0}
+.hero.over .hero-amount{color:var(--red)}
+.hero-caption{color:var(--muted);font-size:12px}
+.meter-head{display:flex;justify-content:space-between;gap:12px;font-size:12px;font-weight:700;margin-bottom:9px}
+.meter{height:11px;background:#dfe6e2;border-radius:20px;overflow:hidden}
+.meter-fill{height:100%;width:0;background:linear-gradient(90deg,#6e9a8b,#477d73);border-radius:20px;transition:width .2s,background .2s}
+.meter-fill.over{background:var(--red)}
+.meter-caption{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-top:8px}
+.secondary-balance{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}
+.balance-chip{border-radius:14px;background:var(--surface);border:1px solid var(--line);padding:13px 15px}
+.balance-chip .label{font-size:11px;color:var(--muted)}
+.balance-chip .value{font-size:18px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums}
+.balance-chip.warning{background:var(--amber-soft);border-color:#ead9b4}
+.balance-chip.danger{background:var(--red-soft);border-color:#e3b4ad}
+.controls{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:20px 0 12px}
+.controls-title{font-size:16px;font-weight:800;letter-spacing:-.02em}
+.presets{display:flex;gap:6px;flex-wrap:wrap}
+.preset{border:1px solid var(--line);background:var(--surface);padding:8px 13px;border-radius:999px;color:var(--muted);font-size:12px;font-weight:700}
+.preset.active{background:var(--teal-soft);border-color:#b8d0c7;color:var(--teal-dark)}
+.micro-note{font-size:11px;color:var(--muted);margin:-4px 0 14px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:16px;align-items:start}
+.categories{min-width:0}
+details.category{background:var(--surface);border:1px solid var(--line);border-radius:17px;margin-bottom:10px;overflow:hidden;box-shadow:0 4px 14px rgba(27,45,54,.035)}
+details.category>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 17px;cursor:pointer}
+details.category>summary::-webkit-details-marker{display:none}
+.cat-name{font-weight:800;font-size:14px}
+.cat-right{display:flex;gap:12px;align-items:center}
+.cat-total{font-weight:800;font-size:13px;font-variant-numeric:tabular-nums;color:var(--teal-dark)}
+.chevron{color:var(--muted);transition:transform .2s}
+details[open] .chevron{transform:rotate(180deg)}
+.cat-body{padding:0 14px 12px;border-top:1px solid var(--line)}
+.item{padding:13px 4px;border-bottom:1px solid #eff0ec}
+.item:last-child{border-bottom:0}
+.item-top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start}
+.item-name{font-size:13px;font-weight:750;line-height:1.3}
+.item-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
+.tag{font-size:9px;text-transform:uppercase;letter-spacing:.04em;padding:3px 6px;border-radius:6px;background:#f0f2ef;color:#718079;font-weight:750}
+.tag.extra{background:var(--sand);color:#91784d}
+.tag.verified{background:var(--teal-soft);color:var(--teal-dark)}
+.item-price{text-align:right;white-space:nowrap;font-size:10px;color:var(--muted)}
+.price-edit{display:block;width:82px;margin:3px 0 2px auto;border:1px solid var(--line);border-radius:8px;padding:5px 6px;text-align:right;background:#fff;color:var(--ink);font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
+.item-price small{font-size:9px;color:var(--muted)}
+.item-amount{font-size:15px;font-weight:850;white-space:nowrap;font-variant-numeric:tabular-nums}
+.item-controls{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:14px;align-items:center;margin-top:12px}
+.range-wrap{min-width:0}
+.range-line{display:flex;align-items:center;gap:10px}
+input[type=range]{width:100%;accent-color:var(--teal);cursor:pointer}
+.qty-pill{min-width:62px;text-align:right;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
+.range-scale{display:flex;justify-content:space-between;color:#9aa3a3;font-size:9px;margin-top:3px}
+.item-aside{display:flex;flex-direction:column;align-items:flex-end;gap:7px}
+.buy-check{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--muted);white-space:nowrap}
+.buy-check input{accent-color:var(--teal)}
+.actual-input{width:100px;border:1px solid var(--line);border-radius:8px;padding:5px 7px;text-align:right;background:#fff;font-size:11px;display:none}
+.item.bought .actual-input{display:block}
+.item-note{font-size:10px;color:var(--muted);line-height:1.4;margin-top:7px}
+.item-note a{color:var(--teal-dark);text-decoration:none;font-weight:700}
+.sidebar{position:sticky;top:15px}
+.side-card{background:var(--surface);border:1px solid var(--line);border-radius:17px;padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+.side-title{font-size:13px;font-weight:800;margin-bottom:12px}
+.cat-bar{margin:10px 0}
+.cat-bar-head{display:flex;justify-content:space-between;gap:8px;font-size:10px;margin-bottom:5px}
+.cat-bar-head span:first-child{color:var(--muted)}
+.cat-bar-head strong{font-variant-numeric:tabular-nums}
+.bar{height:6px;background:#eef0ec;border-radius:20px;overflow:hidden}
+.bar>i{display:block;height:100%;background:#83a99b;border-radius:20px}
+.params{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.param label{display:block;font-size:10px;color:var(--muted);margin-bottom:5px}
+.param input{width:100%;border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px;font-size:12px;color:var(--ink);font-weight:700}
+.details-link{color:var(--teal-dark);font-size:11px;font-weight:700;text-decoration:none}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.actions .btn{flex:1}
+.footer-note{font-size:10px;color:var(--muted);line-height:1.55;margin-top:14px}
+.over-note{display:none;color:var(--red);font-size:12px;font-weight:750;margin-top:7px}
+.hero.over .over-note{display:block}
+.file-input{display:none}
+.buyer-input{display:none;width:108px;max-width:100%;border:1px solid var(--line);border-radius:8px;padding:5px 7px;background:#fff;font-size:10px;color:var(--ink)}
+.item.bought .buyer-input{display:block}
+.price-update-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:17px;margin:12px 0 17px;box-shadow:0 4px 14px rgba(27,45,54,.035)}
+.price-update-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.price-update-title{font-size:15px;font-weight:850;letter-spacing:-.02em}
+.price-update-sub{font-size:11px;color:var(--muted);line-height:1.45;margin:5px 0 0;max-width:720px}
+.price-update-status{font-size:11px;color:var(--muted);margin-top:12px;padding:9px 11px;background:#f2f4f1;border-radius:10px;line-height:1.45}
+.price-update-status.error{background:var(--red-soft);color:#934c46}
+.price-update-status.success{background:var(--teal-soft);color:var(--teal-dark)}
+.price-update-progress{height:6px;border-radius:20px;overflow:hidden;background:#e8ebe7;margin-top:10px}
+.price-update-progress>div{height:100%;width:0;background:var(--teal);transition:width .2s}
+.price-update-results{display:grid;gap:8px;margin-top:10px}
+.price-candidate{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;background:#fff}
+.price-candidate-name{font-size:11px;font-weight:800;line-height:1.35}
+.price-candidate-meta{font-size:10px;color:var(--muted);line-height:1.45;margin-top:4px}
+.price-candidate-price{font-size:14px;font-weight:900;color:var(--teal-dark);white-space:nowrap}
+.price-candidate .btn{font-size:10px;padding:7px 9px;margin-top:6px}
+.price-candidate .btn:disabled{opacity:.5;cursor:not-allowed}
+.price-history-details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.price-history-details summary{cursor:pointer;font-size:11px;font-weight:800;color:var(--ink)}
+.price-history-details summary span{color:var(--muted);font-weight:600;margin-left:4px}
+.price-history-row{display:grid;grid-template-columns:125px minmax(0,1fr) auto;gap:10px;padding:8px 0;border-bottom:1px solid #eff0ec;font-size:10px;align-items:start}
+.price-history-row:last-child{border-bottom:0}
+.price-history-date,.price-history-store{color:var(--muted)}
+.price-history-change{font-weight:800;text-align:right;white-space:nowrap}
+.price-update-foot{font-size:10px;color:var(--muted);line-height:1.5;margin:10px 0 0}
+@media(max-width:650px){.price-update-head{display:block}.price-update-head .btn{width:100%;margin-top:10px}.price-candidate{grid-template-columns:1fr}.price-candidate-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}.price-history-row{grid-template-columns:1fr auto}.price-history-date{grid-column:1/-1}}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.sidebar{position:static;display:grid;grid-template-columns:1fr 1fr;gap:10px}.sidebar .side-card{margin:0}}
+@media(max-width:650px){
+ .wrap{padding:19px 13px 38px}header{display:block}.header-actions{justify-content:flex-start;margin-top:14px}
+ .summary{grid-template-columns:1fr 1fr;gap:8px}.card{padding:13px}.card-value{font-size:23px}
+ .hero{grid-template-columns:1fr;padding:17px}.secondary-balance{grid-template-columns:1fr 1fr;gap:8px}
+ .layout{display:block}.sidebar{display:block}.sidebar .side-card{margin-bottom:10px}
+ .item-controls{grid-template-columns:minmax(0,1fr) 94px;gap:7px}.item-aside{gap:6px}
+ .item-amount{font-size:13px}.actual-input{width:88px}
+}
+
+.delivery-card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:17px 18px;margin:12px 0 16px;box-shadow:0 5px 18px rgba(34,54,46,.04)}
+.delivery-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+.delivery-title{font-size:15px;font-weight:800;letter-spacing:-.02em}
+.delivery-address{font-size:11px;color:var(--muted);margin-top:4px}
+.delivery-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.delivery-tile{background:var(--surface, #f7f8f6);border:1px solid var(--border);border-radius:13px;padding:12px;font-size:12px;line-height:1.45}
+.delivery-tile strong{display:block;font-size:13px;margin-bottom:5px}
+.delivery-tile a{color:var(--ink);font-weight:750;text-decoration:underline;text-underline-offset:2px}
+.delivery-warning{margin-top:11px;padding:10px 12px;border-radius:11px;background:#f5f0e5;color:#6b5630;font-size:11px;line-height:1.45}
+@media(max-width:750px){.delivery-grid{grid-template-columns:1fr}.delivery-head{display:block}}
+
+
+.guest-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.guest-label{font-size:11px;color:var(--muted);font-weight:750;margin-right:2px}
+.guest-input{width:65px;border:1px solid var(--line);border-radius:11px;background:var(--surface);padding:9px 7px;text-align:center;font-size:14px;font-weight:850;color:var(--ink)}
+.guest-step{width:34px;height:34px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:18px;color:var(--teal-dark);font-weight:800}
+.item-name-button{border:0;background:transparent;padding:0;text-align:left;color:var(--ink);font-weight:800;font-size:13px;line-height:1.35;cursor:pointer;text-decoration:underline;text-decoration-color:#c8d6d1;text-decoration-style:dotted;text-underline-offset:3px}
+.item-name-button:hover{color:var(--teal-dark);text-decoration-style:solid}
+.item-variant{font-size:10px;color:var(--teal-dark);margin-top:4px;line-height:1.35}
+.item-shop{font-size:9px;color:var(--muted);margin-top:3px}
+.item-price-open{border:0;background:transparent;color:var(--teal-dark);font-size:10px;font-weight:800;padding:4px 0 0;text-align:right}
+.recommendations{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:17px;margin:4px 0 17px;box-shadow:0 4px 14px rgba(27,45,54,.035)}
+.recommendation-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:12px}
+.rec-kicker,.modal-kicker{font-size:9px;text-transform:uppercase;letter-spacing:.13em;color:var(--teal);font-weight:850;margin-bottom:5px}
+.rec-title{font-size:18px;font-weight:850;letter-spacing:-.03em}
+.rec-subtitle{font-size:11px;color:var(--muted);margin:5px 0 0;line-height:1.45}
+.rec-legend{font-size:10px;color:var(--muted);line-height:1.5;max-width:250px;text-align:right}
+.recommendation-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.rec-card{border:1px solid var(--line);border-radius:13px;padding:11px;background:#fffefa;min-width:0}
+.rec-top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.rec-name{font-size:11px;color:var(--muted);font-weight:750}
+.rec-rating{font-size:10px;font-weight:850;white-space:nowrap;border-radius:20px;padding:4px 7px;background:#f0f2ef;color:#62726b}
+.rec-rating.good{background:#e8f0ed;color:#315f58}.rec-rating.low{background:#f6f0e2;color:#8e713f}.rec-rating.over{background:#f6e8e5;color:#a45650}
+.rec-value{font-size:19px;font-weight:900;letter-spacing:-.03em;margin:8px 0 3px;font-variant-numeric:tabular-nums}
+.rec-detail{font-size:10px;color:var(--muted);line-height:1.4}
+.modal-backdrop{position:fixed;inset:0;background:rgba(22,35,40,.43);display:flex;align-items:center;justify-content:center;padding:18px;z-index:1000;backdrop-filter:blur(4px)}
+.modal-backdrop[hidden]{display:none}
+.modal{width:min(670px,100%);max-height:min(86vh,900px);overflow:auto;background:var(--surface);border:1px solid #dfe5e0;border-radius:21px;padding:20px;box-shadow:0 25px 80px rgba(10,27,32,.24)}
+.catalog-modal{width:min(720px,100%)}
+.modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:16px}
+.modal-head h2{font-size:20px;line-height:1.2;margin:0;font-weight:850;letter-spacing:-.03em}
+.modal-subtitle{font-size:11px;color:var(--muted);line-height:1.45;margin:6px 0 0;max-width:540px}
+.modal-close{width:35px;height:35px;border:1px solid var(--line);background:#fff;border-radius:11px;font-size:22px;line-height:1;color:var(--muted);flex:0 0 auto}
+.modal-section-title{font-size:12px;font-weight:850;margin:15px 0 9px}
+.offer-list{display:grid;gap:8px}
+.offer-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:12px;border:1px solid var(--line);border-radius:13px;background:#fff}
+.offer-card.selected{border-color:#9bbcb0;background:#f2f7f4}
+.offer-store{font-size:10px;color:var(--teal-dark);font-weight:850}
+.offer-name{font-size:12px;font-weight:800;margin:3px 0;line-height:1.35}
+.offer-price{font-size:17px;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
+.offer-note{font-size:10px;color:var(--muted);line-height:1.4;margin-top:5px}
+.offer-link{font-size:10px;color:var(--teal-dark);font-weight:800;text-decoration:none;display:inline-block;margin-top:6px}
+.offer-actions{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:6px}
+.offer-select{border:1px solid #b8d0c7;background:#e8f0ed;color:#315f58;border-radius:9px;padding:8px 10px;font-size:10px;font-weight:850;white-space:nowrap}
+.current-offer{background:#f7f7f2}
+.price-adjust{margin-top:14px;padding:12px;border-radius:13px;background:#f5f4ee;border:1px solid var(--line)}
+.price-adjust-row{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+.price-adjust label{display:block;font-size:10px;color:var(--muted);font-weight:750;margin-bottom:5px}
+.price-adjust input{width:130px;border:1px solid var(--line);border-radius:9px;padding:9px;background:#fff;font-weight:800}
+.modal-foot-actions{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:15px;padding-top:13px;border-top:1px solid var(--line)}
+.btn.danger{color:#a45650;border-color:#e4c4bf;background:#fff8f6}
+.catalog-search{width:100%;border:1px solid var(--line);border-radius:11px;padding:11px 12px;font-size:12px;margin-bottom:10px;background:#fff}
+.catalog-list{display:grid;gap:7px;max-height:55vh;overflow:auto;padding-right:2px}
+.catalog-row{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 11px;background:#fff}
+.catalog-row-name{font-size:11px;font-weight:800;line-height:1.35}.catalog-row-meta{font-size:10px;color:var(--muted);margin-top:3px}
+.catalog-empty{padding:18px;text-align:center;font-size:11px;color:var(--muted)}
+@media(max-width:850px){.recommendation-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.recommendation-head{display:block}.rec-legend{text-align:left;max-width:none;margin-top:8px}}
+@media(max-width:600px){.guest-tools{width:100%}.guest-tools .btn{flex:1}.recommendations{padding:13px}.recommendation-grid{grid-template-columns:1fr 1fr}.rec-value{font-size:17px}.modal{padding:15px}.offer-card{grid-template-columns:1fr}.offer-actions{align-items:flex-start;flex-direction:row;justify-content:space-between}.modal-foot-actions{flex-direction:column-reverse}.modal-foot-actions .btn{width:100%}}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <div class="eyebrow">Интерактивная смета · локальное приложение</div>
+    <h1>Праздник — планировщик бюджета</h1>
+    <p class="subtitle">Меняй количество продуктов ползунками. Стоимость каждой категории, общая сумма и свободный остаток пересчитываются сразу.</p>
+  </div>
+  <div class="header-actions">
+    <button class="btn" id="exportXlsx">Скачать Excel (.xlsx)</button><button class="btn" id="exportCsv">CSV</button>
+    <button class="btn" id="exportJson">Экспорт сметы</button>
+    <button class="btn" id="importBtn">Импорт</button>
+    <input class="file-input" id="importFile" type="file" accept=".json,application/json">
+  </div>
+</header>
+
+<section class="summary">
+  <div class="card"><div class="card-label">Уже собрано</div><div class="card-value" id="collected">57 500 ₽</div><div class="card-sub" id="collectedSub">23 человека × 2 500 ₽</div></div>
+  <div class="card"><div class="card-label">Ещё ожидается</div><div class="card-value" id="expected">7 500 ₽</div><div class="card-sub" id="expectedSub">3 человека × 2 500 ₽</div></div>
+  <div class="card"><div class="card-label">Аренда дома</div><div class="card-value" id="rentValue">27 000 ₽</div><div class="card-sub">Фиксированный расход</div></div>
+  <div class="card"><div class="card-label">План закупок</div><div class="card-value" id="plannedTotal">27 098 ₽</div><div class="card-sub" id="perPerson">≈1 042 ₽ на человека</div></div>
+</section>
+
+<section class="hero" id="hero">
+  <div>
+    <div class="hero-kicker">Останется денег · после ожидаемых взносов</div>
+    <div class="hero-amount" id="forecastLeft">10 903 ₽</div>
+    <div class="hero-caption" id="forecastCaption">38 000 ₽ доступны на закупки − план закупок</div>
+    <div class="over-note" id="overNote">Бюджет превышен. Уменьши несколько позиций или пересмотри бюджет.</div>
+  </div>
+  <div>
+    <div class="meter-head"><span>Использовано бюджета на закупки</span><strong id="budgetPercent">71%</strong></div>
+    <div class="meter"><div class="meter-fill" id="meterFill"></div></div>
+    <div class="meter-caption"><span id="spentLabel">27 098 ₽ запланировано</span><span id="limitLabel">из 38 000 ₽</span></div>
+  </div>
+</section>
+
+<section class="secondary-balance">
+  <div class="balance-chip" id="cashChip"><div class="label">Останется из уже собранных денег</div><div class="value" id="cashLeft">3 403 ₽</div></div>
+  <div class="balance-chip"><div class="label">Фактически потрачено по отмеченным покупкам</div><div class="value" id="actualSpent">0 ₽</div></div>
+</section>
+
+<section class="delivery-card" aria-label="Рекомендации по доставке в Перми">
+  <div class="delivery-head">
+    <div><div class="delivery-title">Доставка и скидки · Пермь</div><div class="delivery-address">Адрес для проверки в приложении: ул. Космонавта Леонова, 75а</div></div>
+  </div>
+  <div class="delivery-grid">
+    <div class="delivery-tile"><strong>Лента — основной заказ</strong>В Перми средняя корзина дешевле Магнита примерно на 2%, овощи — на 12%. Для первого заказа доставки или самовывоза проверь код <b>ПЕРВЫЙ20</b>: −20% на товары без скидки.<br><a href="https://lenta.com/landings/dostavka/" target="_blank" rel="noopener">Доставка и условия акции ↗</a></div>
+    <div class="delivery-tile"><strong>Магнит — выгодные отдельные позиции</strong>Самые интересные найденные предложения: шашлык Мираторг (свиной ≈320 ₽/кг, куриный ≈290 ₽/кг), яблоки ≈47 ₽/кг, вода 5 л ≈65 ₽. Проверь адресную доставку и наличие.<br><a href="https://magnit.ru/" target="_blank" rel="noopener">Магнит, каталог и доставка ↗</a></div>
+    <div class="delivery-tile"><strong>Перекрёсток — резервный вариант</strong>Промокод <b>К500</b>: −500 ₽ на первый заказ от 1 500 ₽; действует не на все товары. Для большой корзины неудобен лимит напитков до 10 кг на заказ.<br><a href="https://www.perekrestok.ru/delivery/perm" target="_blank" rel="noopener">Доставка в Перми ↗</a></div>
+  </div>
+  <div class="delivery-warning">Скидки в расчёт суммы закупок не заложены: промокод нужно проверить в корзине и убедиться, что он применился. Стоимость доставки, минимальный заказ, свободный слот и наличие на адресе Леонова, 75а публично не подтверждаются — они появятся только после ввода адреса в приложении магазина. Если заказывать мясо отдельно в Магните, сравни экономию с дополнительной доставкой.</div>
+</section>
+
+<section class="price-update-card" aria-label="Обновление цен">
+  <div class="price-update-head">
+    <div><div class="price-update-title">Проверка актуальных цен</div><p class="price-update-sub">Кнопка ищет позиции в официальном каталоге «Ленты» для адреса мероприятия. Найденная цена не заменит текущую, пока ты сам не нажмёшь «Применить».</p></div>
+    <button class="btn primary" id="refreshPricesBtn" type="button">↻ Обновить цены</button>
+  </div>
+  <div id="priceUpdateStatus" class="price-update-status" aria-live="polite">Цены в смете пока сохранены как ориентиры. Для проверки нажми «Обновить цены».</div>
+  <div id="priceUpdateProgress" class="price-update-progress" hidden><div id="priceUpdateProgressFill"></div></div>
+  <div id="priceUpdateResults" class="price-update-results"></div>
+  <details class="price-history-details" id="priceHistoryDetails"><summary>История применённых обновлений <span id="priceHistoryCount">0</span></summary><div id="priceHistoryList"></div></details>
+  <p class="price-update-foot">Источник автоматической проверки: официальный MCP-каталог «Ленты». Цены других магазинов не обновляются автоматически. Наличие, скидка по карте и итоговая цена доставки проверяются на стороне магазина. Если браузер запретит прямой запрос (CORS), потребуется подключить небольшой прокси-сервис; приложение не будет подменять цены непроверенными данными.</p>
+</section>
+
+<div class="controls">
+  <div class="controls-title">Корзина закупок</div>
+  <div class="guest-tools">
+    <label class="guest-label" for="guestCount">Гостей</label>
+    <button class="guest-step" id="guestMinus" type="button" aria-label="Уменьшить количество гостей">−</button>
+    <input id="guestCount" class="guest-input" type="number" min="1" max="100" step="1" value="26" inputmode="numeric">
+    <button class="guest-step" id="guestPlus" type="button" aria-label="Увеличить количество гостей">+</button>
+    <button class="btn primary" id="addProductBtn" type="button">＋ Добавить из каталога</button>
+  </div>
+</div>
+<p class="micro-note">При изменении числа гостей количества товаров пересчитываются пропорционально текущей корзине. Каждую позицию можно дополнительно изменить ползунком или заменить на аналог из другого магазина.</p>
+
+<section class="recommendations" aria-label="Оценка наполнения меню">
+  <div class="recommendation-head"><div><div class="rec-kicker">Проверка меню</div><div class="rec-title">Хватает ли еды и напитков?</div><p class="rec-subtitle">Оценка пересчитывается автоматически по выбранным количествам и числу гостей.</p></div><div class="rec-legend">🤏 Очень мало · 😬 Мало · 🙂 Сойдёт · 😋 Хорошо · 🐷 Перебор</div></div>
+  <div class="recommendation-grid" id="recommendationCards"></div>
+</section>
+
+<div class="layout">
+  <main class="categories" id="categories"></main>
+  <aside class="sidebar">
+    <div class="side-card">
+      <div class="side-title">Расходы по категориям</div>
+      <div id="categoryBars"></div>
+    </div>
+    <div class="side-card">
+      <div class="side-title">Параметры бюджета</div>
+      <div class="params">
+        <div class="param"><label for="paidPeople">Сдали человек</label><input id="paidPeople" type="number" min="0" max="100" step="1"></div>
+        <div class="param"><label for="expectedPeople">Ожидается человек</label><input id="expectedPeople" type="number" min="0" max="100" step="1"></div>
+        <div class="param"><label for="contribution">Взнос, ₽</label><input id="contribution" type="number" min="0" step="100"></div>
+        <div class="param"><label for="rent">Аренда, ₽</label><input id="rent" type="number" min="0" step="500"></div>
+      </div>
+      <p class="footer-note">Количество гостей меняй в поле над корзиной — количества продуктов пропорционально пересчитаются. Число оплативших и ожидаемых участников задаётся отдельно. Нажми на название товара, чтобы заменить продукт, изменить цену или убрать его из корзины.</p>
+    </div>
+    <div class="side-card">
+      <div class="side-title">Действия</div>
+      <div class="actions">
+        <button class="btn" id="resetBtn">Вернуть базовую смету</button>
+      </div>
+      <p class="footer-note">Изменения автоматически сохраняются в этом браузере. Для переноса на другое устройство используй «Экспорт сметы», а затем импортируй JSON-файл.</p>
+    </div>
+  </aside>
+</div>
+<p class="footer-note">Стартовые цены и альтернативы взяты из открытых карточек магазинов и каталогов; они не являются гарантией текущей цены и наличия. При нажатии кнопки можно запросить текущие предложения официального каталога «Ленты». Не все карточки гарантируют наличие и цену именно для адреса ул. Космонавта Леонова, 75а: магазин и региональную цену нужно подтвердить в корзине. Когда цена взята с карты лояльности, это отмечено отдельно. Промокоды автоматически не вычитаются.</p>
+</div>
+
+
+<div class="modal-backdrop" id="productBackdrop" hidden>
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="productModalTitle">
+    <div class="modal-head"><div><div class="modal-kicker">Настройка позиции</div><h2 id="productModalTitle">Товар</h2><p id="productModalSubtitle" class="modal-subtitle"></p></div><button class="modal-close" type="button" data-close-modal aria-label="Закрыть">×</button></div>
+    <div id="productModalContent"></div>
+  </section>
+</div>
+<div class="modal-backdrop" id="catalogBackdrop" hidden>
+  <section class="modal catalog-modal" role="dialog" aria-modal="true" aria-labelledby="catalogModalTitle">
+    <div class="modal-head"><div><div class="modal-kicker">Каталог товаров</div><h2 id="catalogModalTitle">Добавить позицию</h2><p class="modal-subtitle">Выбери товар из подготовленного каталога — он появится в корзине с нулевым количеством.</p></div><button class="modal-close" type="button" data-close-modal aria-label="Закрыть">×</button></div>
+    <input id="catalogSearch" class="catalog-search" type="search" placeholder="Поиск по названию или категории…">
+    <div id="catalogList" class="catalog-list"></div>
+  </section>
+</div>
+
+<script>
+const DEFAULT_DATA = {"config":{"paidPeople":23,"expectedPeople":3,"contribution":2500,"rent":27000,"guests":26},"items":[{"id":"item-1","category":"Мясо и рыба","name":"Шашлык свиной Мираторг Деликатесный (готовый маринад)","unit":"кг","price":320,"q25":4.0,"q26":4.0,"q30":4.5,"step":0.5,"max":10,"status":"Основное","source":"Магнит, Пермь: упаковка около 2,2 кг — 704 ₽; нормализовано ≈320 ₽/кг","url":"https://perm.shopoclick.ru/items/produkty/myaso-i-ptica/farsh-i-polufabrikaty/shashlyik-miratorg-2-2-kg","note":"Наличие и фактический вес упаковки в адресной доставке перепроверить."},{"id":"item-2","category":"Мясо и рыба","name":"Шашлык из свиной лопатки / окорока","unit":"кг","price":410,"q25":2.5,"q26":2.5,"q30":3.0,"step":0.5,"max":10,"status":"Основное","source":"Осторожный плановый ориентир 410 ₽/кг; текущая точная позиция с адресной доставкой не подтверждена","url":"","note":"Перед заказом сверить цену в приложении выбранного магазина."},{"id":"item-3","category":"Мясо и рыба","name":"Шашлык куриный Мираторг (готовый маринад)","unit":"кг","price":290,"q25":3.0,"q26":3.0,"q30":3.5,"step":0.5,"max":10,"status":"Основное","source":"Магнит, Пермь: упаковка около 2,2 кг — 638 ₽; нормализовано ≈290 ₽/кг","url":"https://perm.shopoclick.ru/items/produkty/myaso-i-ptica/farsh-i-polufabrikaty/shashlyik-miratorg-2-2-kg","note":"Наличие и фактический вес упаковки в адресной доставке перепроверить."},{"id":"item-4","category":"Мясо и рыба","name":"Филе куриного бедра","unit":"кг","price":315,"q25":1.5,"q26":1.5,"q30":1.5,"step":0.5,"max":10,"status":"Основное","source":"Лента, Пермь: бедро Петелинка 1 кг — 314,99 ₽","url":"https://perm.shopoclick.ru/magazin/lenta/ptica","note":"Сверить наличие и цену после ввода адреса доставки."},{"id":"item-5","category":"Мясо и рыба","name":"Купаты","unit":"уп. 400 г","price":230,"q25":4,"q26":4,"q30":5,"step":1,"max":8.5,"status":"Основное","source":"Оценка для планирования; в исходном списке были упаковки по 400 г","url":"","note":"4 упаковки = 1,6 кг."},{"id":"item-6","category":"Мясо и рыба","name":"Форель слабосолёная для закусок","unit":"кг","price":2300,"q25":0.5,"q26":0.5,"q30":0.7,"step":0.1,"max":10,"status":"Дополнительно","source":"Оценка для планирования; исходник указывает 1 кг, но цена не заполнена","url":"","note":"Это закуска, а не ещё одно горячее блюдо; можно убрать для экономии."},{"id":"item-7","category":"Овощи, фрукты и гарниры","name":"Картофель","unit":"кг","price":40,"q25":5.0,"q26":5.0,"q30":6.0,"step":0.5,"max":10.0,"status":"Основное","source":"Пермь: картофель от 39,90 ₽/кг; в смете округлено до 40 ₽","url":"https://perm.shopoclick.ru/items/produkty/ovoshchi/kartofel","note":"Нижний ориентир по городу, цена конкретной доставки может отличаться."},{"id":"item-8","category":"Овощи, фрукты и гарниры","name":"Огурцы свежие","unit":"кг","price":200,"q25":2.5,"q26":2.5,"q30":3.0,"step":0.5,"max":5.5,"status":"Основное","source":"Пермь: огурцы от 198 ₽/кг; в смете округлено до 200 ₽","url":"https://perm.shopoclick.ru/items/produkty/ovoshchi/ogurcy","note":"Нижний ориентир; сорт и размер плода могут изменить стоимость."},{"id":"item-9","category":"Овощи, фрукты и гарниры","name":"Помидоры","unit":"кг","price":200,"q25":2.5,"q26":2.5,"q30":3.0,"step":0.5,"max":5.5,"status":"Основное","source":"Пермь: помидоры от 141 ₽/кг; в смете заложено 200 ₽/кг","url":"https://perm.shopoclick.ru/items/produkty/ovoshchi/pomidory","note":"Минимум по городу может относиться к другому сорту; 200 ₽ — запасной ориентир."},{"id":"item-10","category":"Овощи, фрукты и гарниры","name":"Перец болгарский","unit":"кг","price":220,"q25":1.0,"q26":1.2,"q30":1.5,"step":0.1,"max":4,"status":"Основное","source":"Пермь: перец от 219 ₽/кг; округлено до 220 ₽","url":"https://perm.shopoclick.ru/items/produkty/ovoshchi/perec","note":"Уточнить сорт и наличие в выбранной доставке."},{"id":"item-11","category":"Овощи, фрукты и гарниры","name":"Салат ромэн / зелень","unit":"кг","price":350,"q25":0.5,"q26":0.6,"q30":0.7,"step":0.1,"max":4,"status":"Основное","source":"Оценка для планирования","url":"","note":"Можно заменить сезонной зеленью/листовым салатом."},{"id":"item-12","category":"Овощи, фрукты и гарниры","name":"Кабачки для гриля","unit":"кг","price":269,"q25":1.5,"q26":1.5,"q30":2.0,"step":0.5,"max":4.0,"status":"Дополнительно","source":"Пермь: кабачки в сравнении магазинов от 269 ₽/кг","url":"https://perm.shopoclick.ru/items/produkty/ovoshchi","note":"Категорийный ориентир, наличие по адресу не подтверждено."},{"id":"item-13","category":"Овощи, фрукты и гарниры","name":"Лук репчатый","unit":"кг","price":39,"q25":1.0,"q26":1.0,"q30":1.2,"step":0.1,"max":4,"status":"Основное","source":"Пермь: репчатый лук от 39 ₽/кг","url":"https://perm.shopoclick.ru/items/produkty/ovoshchi","note":"Нижний ориентир по городу."},{"id":"item-14","category":"Овощи, фрукты и гарниры","name":"Чеснок","unit":"кг","price":300,"q25":0.2,"q26":0.2,"q30":0.25,"step":0.05,"max":4,"status":"Основное","source":"Оценка для планирования","url":"","note":"Небольшое количество для соусов и овощей."},{"id":"item-15","category":"Салаты и гарниры","name":"Колбаса для Оливье","unit":"кг","price":511,"q25":0.8,"q26":0.8,"q30":1.0,"step":0.1,"max":4,"status":"Основное","source":"Магнит: варёная колбаса Вязанка Молокуша 450 г — 230 ₽; ≈511 ₽/кг","url":"https://magnit.ru/","note":"Цена карточки магазина, наличие в доставке по адресу проверить."},{"id":"item-16","category":"Салаты и гарниры","name":"Яйца","unit":"уп. 10 шт","price":115,"q25":2,"q26":2,"q30":2,"step":1,"max":4.0,"status":"Основное","source":"Лента, Пермь: яйца С1 «Село Зелёное», 10 шт. — 114,99 ₽","url":"https://perm.shopoclick.ru/sravnenie/magnit-lenta","note":"Округлено до 115 ₽ за упаковку."},{"id":"item-17","category":"Салаты и гарниры","name":"Горошек консервированный","unit":"банка","price":100,"q25":2,"q26":2,"q30":3,"step":1,"max":5.5,"status":"Основное","source":"Оценка для планирования; в прошлогодней смете было 130 ₽/банка","url":"","note":"Для Оливье."},{"id":"item-18","category":"Салаты и гарниры","name":"Огурцы солёные / корнишоны","unit":"кг","price":300,"q25":0.7,"q26":0.7,"q30":0.9,"step":0.1,"max":4,"status":"Основное","source":"Оценка для планирования; прошлогодние солёные огурцы — 170 ₽ за позицию","url":"","note":"Для Оливье и закусок."},{"id":"item-19","category":"Салаты и гарниры","name":"Майонез","unit":"уп. 800 г","price":250,"q25":1,"q26":1,"q30":1,"step":1,"max":3,"status":"Основное","source":"Оценка для планирования; прошлогодняя цена 172 ₽ за 800 г","url":"","note":"Одна упаковка; дополнительная нужна только если будет второй салат."},{"id":"item-20","category":"Закуски и нарезки","name":"Сыр полутвёрдый","unit":"кг","price":800,"q25":0.8,"q26":0.8,"q30":1.0,"step":0.1,"max":4,"status":"Основное","source":"Магнит: сыр Брест-Литовск 200 г — 159,99 ₽; ≈800 ₽/кг","url":"https://magnit.ru/","note":"Пересчёт по весу; проверить выбранный сорт и цену в корзине."},{"id":"item-21","category":"Закуски и нарезки","name":"Сыр сливочный","unit":"уп. 220 г","price":173,"q25":3,"q26":3,"q30":4,"step":1,"max":7.0,"status":"Основное","source":"Магнит, Пермь: Hochland творожный 140 г — 109,99 ₽; эквивалент 220 г ≈173 ₽","url":"https://perm.shopoclick.ru/sravnenie/magnit-perekrestok","note":"Цена нормализована под фасовку 220 г, указанную в смете."},{"id":"item-22","category":"Закуски и нарезки","name":"Сыр творожный / намазка","unit":"уп. 180 г","price":140,"q25":0,"q26":0,"q30":0,"step":1,"max":3,"status":"Дополнительно","source":"Оценка для планирования","url":"","note":"Необязательно брать оба вида сливочного сыра — можно выбрать один."},{"id":"item-23","category":"Закуски и нарезки","name":"Томаты вяленые","unit":"банка 314 мл","price":350,"q25":0,"q26":0,"q30":0,"step":1,"max":3,"status":"Дополнительно","source":"Оценка для планирования; в исходном списке 2 банки, цена пустая","url":"","note":"Оставлена 1 банка для закусок."},{"id":"item-24","category":"Закуски и нарезки","name":"Каперсы","unit":"банка 106 мл","price":250,"q25":0,"q26":0,"q30":0,"step":1,"max":3,"status":"Дополнительно","source":"Оценка для планирования; в исходном списке 2 банки","url":"","note":"Опциональная добавка к рыбной/сырной закуске."},{"id":"item-25","category":"Закуски и нарезки","name":"Анчоусы","unit":"банка 145 г","price":280,"q25":0,"q26":0,"q30":0,"step":1,"max":3,"status":"Дополнительно","source":"Оценка для планирования; в исходном списке 2 банки","url":"","note":"Можно убрать, если не будет отдельной рыбной закуски."},{"id":"item-26","category":"Закуски и нарезки","name":"Колбасная нарезка","unit":"кг","price":900,"q25":0.6,"q26":0.6,"q30":0.7,"step":0.1,"max":4,"status":"Основное","source":"Лента, Пермь: Черкизово сырокопчёная 300 г — около 269,99 ₽; ≈900 ₽/кг","url":"https://perm.shopoclick.ru/magazin/lenta/kolbasy","note":"Ориентир для конкретной позиции; сорт/бренд колбасы может менять цену."},{"id":"item-27","category":"Закуски и нарезки","name":"Багет","unit":"шт","price":90,"q25":4,"q26":4,"q30":5,"step":1,"max":8.5,"status":"Основное","source":"Оценка для планирования; в исходнике 8 шт","url":"","note":"Для намазок и сырной тарелки."},{"id":"item-28","category":"Закуски и нарезки","name":"Бородинский хлеб","unit":"шт","price":80,"q25":2,"q26":2,"q30":2,"step":1,"max":4.0,"status":"Дополнительно","source":"Оценка для планирования","url":"","note":"Для нарезки и закусок."},{"id":"item-29","category":"Закуски и нарезки","name":"Тостовый хлеб","unit":"шт","price":110,"q25":0,"q26":0,"q30":0,"step":1,"max":3,"status":"Дополнительно","source":"Оценка для планирования","url":"","note":"Для тостов/намазок."},{"id":"item-30","category":"Закуски и нарезки","name":"Батон","unit":"шт","price":60,"q25":1,"q26":1,"q30":1,"step":1,"max":3,"status":"Дополнительно","source":"Оценка для планирования","url":"","note":"Дополнительный хлеб; можно сократить."},{"id":"item-31","category":"Закуски и нарезки","name":"Сухарики","unit":"уп. 80 г","price":75,"q25":10,"q26":10,"q30":12,"step":1,"max":19.0,"status":"Основное","source":"Оценка для планирования; прошлогодняя упаковка 140 г стоила 80 ₽","url":"","note":"Вместе с чипсами около 55–65 г снеков на гостя."},{"id":"item-32","category":"Закуски и нарезки","name":"Чипсы Pringles / аналог","unit":"уп. 165 г","price":250,"q25":2,"q26":2,"q30":3,"step":1,"max":5.5,"status":"Дополнительно","source":"Оценка для планирования","url":"","note":"Можно заменить более дешёвыми чипсами."},{"id":"item-33","category":"Закуски и нарезки","name":"Чипсы Lays Stax / аналог","unit":"уп.","price":230,"q25":1,"q26":1,"q30":2,"step":1,"max":4.0,"status":"Дополнительно","source":"Оценка для планирования","url":"","note":"Оставлены 2 упаковки из текущего черновика."},{"id":"item-34","category":"Сладости и десерты","name":"Мандарины","unit":"кг","price":118,"q25":3,"q26":3,"q30":4,"step":0.5,"max":7.0,"status":"Основное","source":"Лента, Пермь: мандарины 600 г за 71 ₽; ≈118 ₽/кг","url":"https://perm.shopoclick.ru/items/produkty/frukty/mandariny/mandarinyi","note":"Найденное предложение на 24.12.2026; проверить перед заказом."},{"id":"item-35","category":"Сладости и десерты","name":"Яблоки","unit":"кг","price":47,"q25":1.5,"q26":1.5,"q30":2,"step":0.5,"max":4.0,"status":"Дополнительно","source":"Магнит, Пермь: яблоки фасованные около 1,2 кг за 56 ₽; ≈47 ₽/кг","url":"https://perm.shopoclick.ru/items/produkty/frukty/yabloki/yabloki","note":"Предложение на 25.12.2026; проверить наличие и цену."},{"id":"item-36","category":"Сладости и десерты","name":"Торт","unit":"кг","price":1200,"q25":2,"q26":2,"q30":2.5,"step":0.5,"max":4.75,"status":"Дополнительно","source":"Оценка для планирования; кондитерская и вес не выбраны","url":"","note":"2 кг — около 75 г на человека для 26 гостей."},{"id":"item-37","category":"Соусы и специи","name":"Кетчуп шашлычный","unit":"бут. 500 г","price":170,"q25":2,"q26":2,"q30":2,"step":1,"max":4.0,"status":"Основное","source":"Оценка для планирования; прошлогодняя бутылка 700 г — 180 ₽","url":"","note":"Для мангала."},{"id":"item-38","category":"Соусы и специи","name":"Кетчуп чили","unit":"бут. 500 г","price":180,"q25":1,"q26":1,"q30":1,"step":1,"max":3,"status":"Дополнительно","source":"Оценка для планирования","url":"","note":"По вкусу компании."},{"id":"item-39","category":"Соусы и специи","name":"Чесночный соус","unit":"бут. 200 мл","price":130,"q25":2,"q26":2,"q30":2,"step":1,"max":4.0,"status":"Основное","source":"Оценка для планирования","url":"","note":"Подходит к курице и овощам."},{"id":"item-40","category":"Соусы и специи","name":"Соус BBQ","unit":"бут. 480 г","price":170,"q25":0,"q26":0,"q30":0,"step":1,"max":3,"status":"Дополнительно","source":"Оценка для планирования; есть в текущем списке","url":"","note":"Опционально, если уже есть шашлычные соусы."},{"id":"item-41","category":"Соусы и специи","name":"Оливковое масло","unit":"бут. 250 мл","price":400,"q25":1,"q26":1,"q30":1,"step":1,"max":3,"status":"Дополнительно","source":"Оценка для планирования","url":"","note":"Для салата/овощей; можно взять обычное масло дешевле."},{"id":"item-42","category":"Соусы и специи","name":"Лимон","unit":"шт","price":45,"q25":1,"q26":1,"q30":2,"step":1,"max":4.0,"status":"Дополнительно","source":"Оценка для планирования","url":"","note":"К форели и напиткам."},{"id":"item-43","category":"Напитки","name":"Кола","unit":"бут. 2 л","price":200,"q25":4,"q26":4,"q30":5,"step":1,"max":8.5,"status":"Основное","source":"Лента: Coca-Cola 2 л — 199,99 ₽ по карте №1","url":"https://lenta.com/product/002465-2465/","note":"Цены сайта с картой №1; локальная цена может отличаться."},{"id":"item-44","category":"Напитки","name":"Sprite / лимонад","unit":"бут. 2 л","price":200,"q25":3,"q26":3,"q30":4,"step":1,"max":7.0,"status":"Основное","source":"Лента: Sprite 2 л — 199,99 ₽ по карте №1","url":"https://lenta.com/catalog/napitki-22693/?filter.brand-238=sprite-11290177","note":"Можно заменить более доступным лимонадом."},{"id":"item-45","category":"Напитки","name":"Минеральная вода","unit":"бут. 2 л","price":75,"q25":4,"q26":4,"q30":4,"step":1,"max":7.0,"status":"Основное","source":"Оценка для планирования","url":"","note":"Не вся вода должна быть сладкой."},{"id":"item-46","category":"Напитки","name":"Питьевая вода","unit":"бут. 5 л","price":65,"q25":3,"q26":3,"q30":4,"step":1,"max":7.0,"status":"Основное","source":"Магнит: питьевая вода «Моя цена» 5 л — 64,99 ₽","url":"https://magnit.ru/","note":"Округлено до 65 ₽; проверить наличие и условия доставки."},{"id":"item-47","category":"Напитки","name":"Сок апельсиновый","unit":"уп. 2 л","price":160,"q25":1,"q26":1,"q30":1,"step":1,"max":3,"status":"Дополнительно","source":"Оценка по соседним позициям сока Лента; конкретный вкус не проверен","url":"https://lenta.com/catalog/napitki-25867/?filter.vkus-190=-7729289","note":"Взяты разные вкусы по одной упаковке."},{"id":"item-48","category":"Напитки","name":"Сок яблочный","unit":"уп. 2 л","price":160,"q25":1,"q26":1,"q30":2,"step":1,"max":4.0,"status":"Дополнительно","source":"Лента: яблочный сок 2 л — около 159,99 ₽","url":"https://lenta.com/catalog/napitki-25867/?filter.vkus-190=-7729289","note":"Взяты разные вкусы по одной упаковке."},{"id":"item-49","category":"Напитки","name":"Сок мультифрукт","unit":"уп. 2 л","price":160,"q25":1,"q26":1,"q30":1,"step":1,"max":3,"status":"Дополнительно","source":"Оценка по соседним позициям сока; конкретный вкус не проверен","url":"","note":"Если сок не особо востребован, хватит двух вкусов."},{"id":"item-50","category":"Напитки","name":"Сок виноградный","unit":"уп. 2 л","price":160,"q25":1,"q26":1,"q30":1,"step":1,"max":3,"status":"Дополнительно","source":"Оценка по соседним позициям сока; конкретный вкус не проверен","url":"","note":"Если сок не особо востребован, хватит двух вкусов."},{"id":"item-51","category":"Посуда и расходники","name":"Уголь","unit":"пакет 5 кг","price":500,"q25":2,"q26":2,"q30":3,"step":1,"max":5.5,"status":"Основное","source":"Оценка для планирования; прошлогодняя цена была 350 ₽ за 5 кг","url":"","note":"10 кг на 26 гостей; 15 кг на 30 гостей."},{"id":"item-52","category":"Посуда и расходники","name":"Розжиг","unit":"бут.","price":250,"q25":1,"q26":1,"q30":1,"step":1,"max":3,"status":"Основное","source":"Оценка для планирования","url":"","note":"Если на доме есть розжиг — убрать."},{"id":"item-53","category":"Посуда и расходники","name":"Тарелки одноразовые","unit":"уп. 50 шт","price":250,"q25":2,"q26":2,"q30":2,"step":1,"max":4.0,"status":"Основное","source":"Оценка для планирования; прошлогодняя упаковка 50 шт — 310 ₽","url":"","note":"100 штук на 26–30 человек с запасом."},{"id":"item-54","category":"Посуда и расходники","name":"Тарелки / подносы большие","unit":"уп. 50 шт","price":250,"q25":1,"q26":1,"q30":1,"step":1,"max":3,"status":"Основное","source":"Оценка для планирования","url":"","note":"Для общей подачи; проверить, есть ли посуда в доме."},{"id":"item-55","category":"Посуда и расходники","name":"Приборы пластиковые","unit":"уп. 50 комплектов","price":250,"q25":2,"q26":2,"q30":2,"step":1,"max":4.0,"status":"Основное","source":"Оценка для планирования","url":"","note":"100 комплектов."},{"id":"item-56","category":"Посуда и расходники","name":"Стаканы пластиковые","unit":"уп. 50 шт","price":120,"q25":2,"q26":2,"q30":2,"step":1,"max":4.0,"status":"Основное","source":"Оценка для планирования; прошлогодние 100 шт — 150 ₽","url":"","note":"100 штук."},{"id":"item-57","category":"Посуда и расходники","name":"Бумажные полотенца","unit":"уп. 4 рулона","price":160,"q25":1,"q26":1,"q30":1,"step":1,"max":3,"status":"Основное","source":"Лента: 4 рулона — около 159,99 ₽","url":"https://lenta.com/catalog/bumazhnye-polotenca-22925/","note":"Одна упаковка из 4 рулонов."},{"id":"item-58","category":"Посуда и расходники","name":"Влажные салфетки","unit":"уп.","price":130,"q25":2,"q26":2,"q30":2,"step":1,"max":4.0,"status":"Основное","source":"Оценка для планирования; прошлогодняя упаковка 120 шт — 93 ₽","url":"","note":"Для общего пользования."},{"id":"item-59","category":"Посуда и расходники","name":"Мусорные пакеты","unit":"уп.","price":100,"q25":2,"q26":2,"q30":2,"step":1,"max":4.0,"status":"Основное","source":"Оценка для планирования; прошлогодняя пачка 30 шт — 70 ₽","url":"","note":"Лучше взять прочные, 60 л и больше."},{"id":"item-60","category":"Посуда и расходники","name":"Фольга","unit":"рулон","price":220,"q25":1,"q26":1,"q30":1,"step":1,"max":3,"status":"Основное","source":"Оценка для планирования; позиция была в текущем черновике без количества","url":"","note":"Для овощей и приготовления."},{"id":"item-61","category":"Посуда и расходники","name":"Салфетки бумажные","unit":"уп.","price":90,"q25":2,"q26":2,"q30":2,"step":1,"max":4.0,"status":"Основное","source":"Оценка для планирования","url":"","note":"На стол и подачу."},{"id":"item-62","category":"Дополнительные покупки","name":"Маслины / оливки","unit":"банка","price":250,"q25":0,"q26":0,"q30":0,"step":1,"max":3,"status":"Опционально","source":"Оценка для планирования; в текущем файле количество не заполнено","url":"","note":"Добавлять только если планируется отдельная закуска."},{"id":"item-63","category":"Дополнительные покупки","name":"Морковь по-корейски","unit":"кг","price":250,"q25":0,"q26":0,"q30":0,"step":0.1,"max":4,"status":"Опционально","source":"Оценка для планирования; в текущем файле количество не заполнено","url":"","note":"Альтернатива части нарезок/салатов."},{"id":"item-64","category":"Дополнительные покупки","name":"Корнишоны","unit":"банка","price":250,"q25":0,"q26":0,"q30":0,"step":1,"max":3,"status":"Опционально","source":"Оценка для планирования; в текущем файле количество не заполнено","url":"","note":"Проверить, не достаточно ли солёных огурцов для Оливье."},{"id":"item-65","category":"Дополнительные покупки","name":"Щепа для копчения","unit":"уп.","price":250,"q25":0,"q26":0,"q30":0,"step":1,"max":3,"status":"Опционально","source":"Оценка для планирования; в текущем файле цена и количество пустые","url":"","note":"Покупать только если есть коптильня/решение использовать."},{"id":"item-66","category":"Дополнительные покупки","name":"Веники для бани","unit":"шт","price":350,"q25":0,"q26":0,"q30":0,"step":1,"max":3,"status":"Опционально","source":"Оценка; исходное значение было 3+3 вместе с пряностями, не разделено","url":"","note":"В исходнике 3 шт; проверить, действительно ли нужно."},{"id":"item-67","category":"Дополнительные покупки","name":"Пряности / наборы для бани","unit":"шт","price":150,"q25":0,"q26":0,"q30":0,"step":1,"max":3,"status":"Опционально","source":"Оценка; исходное значение было 3+3 вместе с вениками","url":"","note":"Не включено в базовый бюджет."},{"id":"item-68","category":"Дополнительные покупки","name":"Леденцы / чупа-чупсы","unit":"шт","price":10,"q25":0,"q26":0,"q30":0,"step":5,"max":3,"status":"Опционально","source":"Прошлогодняя смета: 10 ₽/шт; сейчас цена не проверена","url":"","note":"Было 40 шт в прошлогодней смете; не считаю обязательной покупкой."},{"id":"item-69","category":"Дополнительные покупки","name":"Сироп для напитков","unit":"бут. 1 л","price":435,"q25":0,"q26":0,"q30":0,"step":1,"max":3,"status":"Опционально","source":"Прошлогодняя смета: 435 ₽/л; текущая цена не проверена","url":"","note":"В прошлогодней смете было 2 бутылки; сейчас не включено."}]};
+const STORAGE_KEY = "party-budget-planner-perm-20261225";
+const categoriesOrder = ["Мясо и рыба","Овощи, фрукты и гарниры","Салаты и гарниры","Закуски и нарезки","Сладости и десерты","Соусы и специи","Напитки","Посуда и расходники","Дополнительные покупки"];
+const PRODUCT_OFFERS = {
+  "item-1": [
+    {store:"Магнит",name:"Мираторг — шашлык свиной Деликатесный, упаковка 2,10 кг",price:369.99,priceLabel:"369,99 ₽/кг · упаковка 776,97 ₽",url:"https://magnit.ru/product/1000008345-miratorg_shashlyk_svin_delikatesnyy_okhl_v_v_u_myasn_pr_skk_4?catalogType=3&shopCode=992301&shopType=dostavka",source:"Официальная карточка товара на magnit.ru",note:"В карточке Магнита показано 369,99 ₽/кг. Регион карточки не подтверждён как Пермь — цену по адресу нужно проверить в приложении."},
+    {store:"Перекрёсток",name:"Шашлык свиной Мираторг Деликатесный, охлаждённый",price:479.99,priceLabel:"479,99 ₽/кг",url:"https://www.perekrestok.ru/cat/1320/p/saslyk-svinoj-miratorg-delikatesnyj-svezij-ohlazdennyj-3331200",source:"Карточка товара на perekrestok.ru",note:"Товар совпадает по бренду и названию. Онлайн-цена из каталога; доступность и цена для адреса в Перми требуют проверки."},
+    {store:"Лента",name:"Шашлык из свиного окорока в маринаде Грузинский ЛЕНТА FRESH",price:409.99,priceLabel:"409,99 ₽/кг с Картой №1",url:"https://lenta.com/product/shashlyk-lenta-fresh-iz-svinogo-okoroka-v-marinade-gruzinskijj-iz-svinogo-okoroka-v-marinade-gruzins-352255/",source:"Официальная карточка товара на lenta.com",note:"Аналог по типу продукта, но не Мираторг. Цена в открытом каталоге с Картой №1; точный регион/адрес проверить в доставке."},
+    {store:"Лента",name:"Шашлык из свинины в томатном маринаде ЛЕНТА FRESH",price:339.99,priceLabel:"339,99 ₽/кг с Картой №1",url:"https://lenta.com/product/shashlyk-iz-svininy-v-tomatnom-marinade-polufabrikat-ohlazhdennyjj-rossiya-467034/",source:"Официальная карточка товара на lenta.com",note:"Аналог с другим маринадом и брендом. Цена в открытом каталоге с Картой №1; регион/адрес проверить."},
+    {store:"Лента",name:"Шашлык из свиной шеи в брусничном маринаде ЛЕНТА FRESH",price:579.99,priceLabel:"579,99 ₽/кг с Картой №1",url:"https://lenta.com/catalog/shashlyk-204021518/?filter.vid-myasa-105=svinina-6754091",source:"Официальный каталог шашлыка из свинины на lenta.com",note:"Альтернатива из шеи; открытый каталог показывает цену с Картой №1. Проверить конкретную позицию после ввода адреса."}
+  ],
+  "item-2": [
+    {store:"Лента",name:"Шашлык из свиного окорока в маринаде Грузинский ЛЕНТА FRESH",price:409.99,priceLabel:"409,99 ₽/кг с Картой №1",url:"https://lenta.com/product/shashlyk-lenta-fresh-iz-svinogo-okoroka-v-marinade-gruzinskijj-iz-svinogo-okoroka-v-marinade-gruzins-352255/",source:"Официальная карточка товара на lenta.com",note:"Цена открытого каталога, с Картой №1; адресная цена не подтверждена."},
+    {store:"Лента",name:"Шашлык из свинины в томатном маринаде ЛЕНТА FRESH",price:339.99,priceLabel:"339,99 ₽/кг с Картой №1",url:"https://lenta.com/product/shashlyk-iz-svininy-v-tomatnom-marinade-polufabrikat-ohlazhdennyjj-rossiya-467034/",source:"Официальная карточка товара на lenta.com",note:"Бюджетный аналог, не тот же отруб/маринад. Проверить регион и наличие."},
+    {store:"Перекрёсток",name:"Шашлык Перекрёсток Любительский охлаждённый",price:379.99,priceLabel:"379,99 ₽/кг",url:"https://www.perekrestok.ru/product/shashlyk-perekryostok-lyubitelskiy-okhlazhdyonnyy--78004170",source:"Карточка товара на perekrestok.ru",note:"Свиной шашлык собственного производства; цена каталога, наличие в Перми проверить."}
+  ],
+  "item-3": [
+    {store:"Магнит",name:"Шашлык из мяса цыплёнка-бройлера Мираторг в маринаде, упаковка 2,10 кг",price:429.99,priceLabel:"429,99 ₽/кг · упаковка 902,97 ₽",url:"https://magnit.ru/product/1000240208-miratorg_myasn_pr_shashlyk_tsb_v_marin_okhl_v_v_u_bryansk_br_10_8",source:"Официальная карточка товара на magnit.ru",note:"Регион карточки не подтверждён как Пермь — уточнить стоимость в приложении."},
+    {store:"Перекрёсток",name:"Шашлык Мираторг куриный в маринаде",price:389.99,priceLabel:"389,99 ₽/кг",url:"https://www.perekrestok.ru/tags/shashlyk-kurinyy",source:"Официальный каталог куриного шашлыка на perekrestok.ru",note:"Категорийная карточка, а не гарантированная адресная цена. Выбрать товар в каталоге после ввода адреса."},
+    {store:"Перекрёсток",name:"Шашлык куриный в кефире, мясокостный",price:319.99,priceLabel:"319,99 ₽/кг",url:"https://www.perekrestok.ru/tags/shashlyk-kurinyy",source:"Официальный каталог куриного шашлыка на perekrestok.ru",note:"Более бюджетный вариант, но с косточкой и другим маринадом."},
+    {store:"Перекрёсток",name:"Шашлык куриный Троекурово в маринаде",price:329.99,priceLabel:"329,99 ₽/кг",url:"https://www.perekrestok.ru/tags/shashlyk-kurinyy",source:"Официальный каталог куриного шашлыка на perekrestok.ru",note:"Альтернативный бренд и маринад; цена каталога."},
+    {store:"Лента",name:"Шашлык из куриного филе в маринаде манго-чили ЛЕНТА FRESH",price:599.99,priceLabel:"599,99 ₽/кг с Картой №1",url:"https://lenta.com/product/shashlyk-lenta-fresh-iz-kurinogo-file-lenta-fresh-sp-v-marinade-mango-chili-polufabrikat-ohlazhdenny-739666/",source:"Официальная карточка товара на lenta.com",note:"Филе грудки и другой маринад; дорогой вариант. Цена открытого каталога с Картой №1."}
+  ],
+  "item-4": [
+    {store:"Магнит",name:"Бедро с хребтом цыплёнка-бройлера, охлаждённое",price:299.99,priceLabel:"299,99 ₽/кг",url:"https://magnit.ru/product/1000233458-bedro_tsb_okhl_lotok_1_kg_v_lotok_ooo_soyuzptitseprom_5",source:"Официальная карточка товара на magnit.ru",note:"Вместо филе бедра — бедро с хребтом, поэтому сравнивать один к одному нельзя. Регион цены проверить."},
+    {store:"Лента",name:"Бедро куриное Петелинка",price:314.99,priceLabel:"314,99 ₽/кг (ориентир из локального сравнения)",url:"https://perm.shopoclick.ru/magazin/lenta/ptica",source:"Каталог сравнения магазинов Перми",note:"Не официальная карточка товара; цена/наличие в корзине Ленты могут отличаться."}
+  ],
+  "item-5": [
+    {store:"Магнит",name:"Купаты М Свежесть свиные, 400 г",price:139.99,priceLabel:"139,99 ₽ / упаковка 400 г",url:"https://magnit.ru/product/1000289063-eatmeat_kupaty_svinye_0_4kg_lotok_ooo_mpk_atyashevskiy_4",source:"Официальная карточка товара на magnit.ru",note:"В карточке показана акция −22% от 179,99 ₽. Регион страницы проверить."},
+    {store:"Перекрёсток",name:"Купаты свиные Мираторг Экстра, 400 г",price:189.99,priceLabel:"189,99 ₽ / упаковка 400 г",url:"https://www.perekrestok.ru/tags/kupaty-miratorg",source:"Официальный каталог купат Мираторг на perekrestok.ru",note:"Каталог показывает цену за упаковку 400 г; адресная доступность требует проверки."},
+    {store:"Перекрёсток",name:"Купаты свиные Мираторг Экстра, 800 г",price:214.995,priceLabel:"429,99 ₽ / 800 г · эквивалент 215 ₽ за 400 г",url:"https://www.perekrestok.ru/tags/kupaty-miratorg",source:"Официальный каталог купат Мираторг на perekrestok.ru",note:"Цена нормализована под текущую единицу сметы — упаковку 400 г. Купить нужно упаковку 800 г, поэтому количество пересчитать."}
+  ],
+  "item-7": [{store:"Магнит",name:"Картофель, упаковка 2 кг",price:49.99,priceLabel:"49,99 ₽/кг · упаковка 99,98 ₽",url:"https://magnit.ru/product/9072651210-kartofel_1kg",source:"Официальная карточка товара на magnit.ru",note:"В карточке указан пакет 2 кг. Регион цены не подтверждён как Пермь."}],
+  "item-8": [{store:"Магнит",name:"Огурцы среднеплодные, 500 г",price:289.99,priceLabel:"289,99 ₽/кг · упаковка 144,99 ₽",url:"https://magnit.ru/product/3412110001-ogurtsy_gladkie",source:"Официальная карточка товара на magnit.ru",note:"В карточке показана фасовка 500 г. Регион цены не подтверждён как Пермь."}],
+  "item-9": [{store:"Магнит",name:"Томаты, упаковка 500 г",price:269.99,priceLabel:"269,99 ₽/кг · упаковка 134,99 ₽",url:"https://magnit.ru/product/3412070012-tomaty",source:"Официальная карточка товара на magnit.ru",note:"В карточке цена упаковки 134,99 ₽ за 500 г. Регион цены не подтверждён как Пермь."}],
+  "item-13": [{store:"Магнит",name:"Лук репчатый",price:59.99,priceLabel:"59,99 ₽/кг",url:"https://magnit.ru/product/9072651204-luk_repchatyy",source:"Официальная карточка товара на magnit.ru",note:"В карточке Магнита указан ориентир 59,99 ₽/кг. Регион цены не подтверждён как Пермь."}],
+  "item-16": [{store:"Магнит",name:"Куриное яйцо C1, 10 шт",price:106.99,priceLabel:"106,99 ₽ / упаковка 10 шт",url:"https://magnit.ru/product/3454700001-yaytso_stolovoe_s1_10sht_boks_20",source:"Официальная карточка товара на magnit.ru",note:"В карточке указана фасовка 10 шт. Регион цены не подтверждён как Пермь."}]
+};
+const CATALOG_EXTRA = [
+  {id:"catalog-pork-georgian",category:"Мясо и рыба",name:"Шашлык свиной ЛЕНТА FRESH, окорок в грузинском маринаде",unit:"кг",price:409.99,q25:0,q26:0,q30:0,step:0.5,max:10,status:"Дополнительно",source:"Лента: 409,99 ₽/кг с Картой №1; регион/адрес уточнить",url:"https://lenta.com/product/shashlyk-lenta-fresh-iz-svinogo-okoroka-v-marinade-gruzinskijj-iz-svinogo-okoroka-v-marinade-gruzins-352255/",note:"Альтернатива для мангала; не Мираторг."},
+  {id:"catalog-pork-tomato",category:"Мясо и рыба",name:"Шашлык свиной ЛЕНТА FRESH в томатном маринаде",unit:"кг",price:339.99,q25:0,q26:0,q30:0,step:0.5,max:10,status:"Дополнительно",source:"Лента: 339,99 ₽/кг с Картой №1; регион/адрес уточнить",url:"https://lenta.com/product/shashlyk-iz-svininy-v-tomatnom-marinade-polufabrikat-ohlazhdennyjj-rossiya-467034/",note:"Альтернативный маринад и бренд."},
+  {id:"catalog-chicken-kefir",category:"Мясо и рыба",name:"Шашлык куриный Перекрёсток в кефире",unit:"кг",price:319.99,q25:0,q26:0,q30:0,step:0.5,max:10,status:"Дополнительно",source:"Перекрёсток: каталог куриного шашлыка — 319,99 ₽/кг; адрес уточнить",url:"https://www.perekrestok.ru/tags/shashlyk-kurinyy",note:"Вариант с костью, учти это при выборе."},
+  {id:"catalog-kupaty-magnit",category:"Мясо и рыба",name:"Купаты М Свежесть свиные 400 г",unit:"уп. 400 г",price:139.99,q25:0,q26:0,q30:0,step:1,max:10,status:"Дополнительно",source:"Магнит: карточка товара — 139,99 ₽/упаковка; регион уточнить",url:"https://magnit.ru/product/1000289063-eatmeat_kupaty_svinye_0_4kg_lotok_ooo_mpk_atyashevskiy_4",note:"Отдельная каталожная позиция купат."}
+];
+const clone = x => JSON.parse(JSON.stringify(x));
+const CATALOG = [...clone(DEFAULT_DATA.items), ...clone(CATALOG_EXTRA)];
+const fmt = new Intl.NumberFormat("ru-RU",{maximumFractionDigits:0});
+const fmt2 = new Intl.NumberFormat("ru-RU",{maximumFractionDigits:2});
+const money = v => `${fmt.format(Math.round(v))} ₽`;
+const priceFmt = v => `${fmt2.format(Number(v)||0)} ₽`;
+const qtyFmt = v => Number.isInteger(v) ? String(v) : fmt2.format(v);
+const esc = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function loadState(){
+  let saved=null;try{saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||"null");}catch(e){}
+  const items=Array.isArray(saved?.items)?saved.items:clone(DEFAULT_DATA.items);
+  const qtyDefaults=Object.fromEntries(items.map(it=>[it.id,Number(it.q26)||0]));
+  const priceDefaults=Object.fromEntries(items.map(it=>[it.id,Number(it.price)||0]));
+  return {
+    config:{...clone(DEFAULT_DATA.config),...(saved?.config||{})},items,
+    qty:{...qtyDefaults,...(saved?.qty||{})},prices:{...priceDefaults,...(saved?.prices||{})},
+    selectedOffers:saved?.selectedOffers||{},bought:saved?.bought||{},buyer:saved?.buyer||{},actualTotals:saved?.actualTotals||{},actualOverrides:saved?.actualOverrides||{},
+    priceHistory:Array.isArray(saved?.priceHistory)?saved.priceHistory:[],priceMeta:saved?.priceMeta||{},pendingPriceUpdates:Array.isArray(saved?.pendingPriceUpdates)?saved.pendingPriceUpdates:[]
+  };
+}
+let state=loadState();
+const getItem=id=>state.items.find(x=>x.id===id);
+const itemQty=it=>Number(state.qty[it.id])||0;
+const itemPrice=it=>Number(state.prices[it.id] ?? it.price)||0;
+const itemTotal=it=>itemQty(it)*itemPrice(it);
+function budget(){
+  const collected=state.config.paidPeople*state.config.contribution;
+  const expected=state.config.expectedPeople*state.config.contribution;
+  const rent=state.config.rent;
+  const planned=state.items.reduce((s,it)=>s+itemTotal(it),0);
+  const availableForecast=collected+expected-rent;
+  const availableNow=collected-rent;
+  const actual=state.items.reduce((s,it)=>s+(state.bought[it.id]?(Number(state.actualTotals[it.id])||0):0),0);
+  return {collected,expected,rent,planned,availableForecast,availableNow,leftForecast:availableForecast-planned,leftNow:availableNow-planned,actual};
+}
+function save(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));}catch(e){console.warn("Не удалось сохранить состояние",e);}}
+function renderCategories(){
+  const grouped={};state.items.forEach(it=>(grouped[it.category]??=[]).push(it));
+  const root=document.getElementById("categories");
+  root.innerHTML=categoriesOrder.filter(c=>grouped[c]?.length).map((cat,index)=>{
+    const rows=grouped[cat];const total=rows.reduce((s,it)=>s+itemTotal(it),0);
+    return `<details class="category" ${index<4?"open":""}><summary><span class="cat-name">${esc(cat)}</span><span class="cat-right"><span class="cat-total" data-category-total="${esc(cat)}">${money(total)}</span><span class="chevron">⌄</span></span></summary><div class="cat-body">${rows.map(renderItem).join("")}</div></details>`;
+  }).join("");
+  root.querySelectorAll('input[type="range"]').forEach(el=>el.addEventListener("input",onQty));
+  root.querySelectorAll(".bought-check").forEach(el=>el.addEventListener("change",onBought));
+  root.querySelectorAll(".actual-input").forEach(el=>el.addEventListener("change",onActual));
+  root.querySelectorAll(".buyer-input").forEach(el=>el.addEventListener("change",onBuyer));
+  root.querySelectorAll("[data-open-product]").forEach(el=>el.addEventListener("click",()=>openProduct(el.dataset.openProduct)));
+}
+function renderItem(it){
+  const qty=itemQty(it),price=itemPrice(it),total=qty*price,bought=!!state.bought[it.id];
+  const actual=state.actualTotals[it.id]??total;
+  const max=Math.max(Number(it.max)||1,qty,1);
+  const selection=state.selectedOffers[it.id];
+  const variant=selection?`<div class="item-variant">Выбран: ${esc(selection.name)} · ${esc(selection.store)}</div>`:"";
+  const store=selection?.store || (it.source?.split(":")[0]||"Источник не указан");
+  const sourceTag=selection?`<span class="tag verified">${esc(selection.store)}</span>`:(it.url?`<span class="tag verified">есть ссылка на источник</span>`:`<span class="tag">оценочная цена</span>`);
+  const statusTag=it.status==="Дополнительно"?`<span class="tag extra">дополнительно</span>`:"";
+  return `<div class="item ${bought?"bought":""}" data-id="${esc(it.id)}">
+    <div class="item-top">
+      <div><button type="button" class="item-name-button" data-open-product="${esc(it.id)}">${esc(it.name)}　↗</button>${variant}<div class="item-tags">${sourceTag}${statusTag}</div></div>
+      <div class="item-price">Цена за ${esc(it.unit)}<div class="item-amount">${money(total)}</div><button type="button" class="item-price-open" data-open-product="${esc(it.id)}">${priceFmt(price)} / ед. · изменить</button></div>
+    </div>
+    <div class="item-controls"><div class="range-wrap"><div class="range-line"><input type="range" min="0" max="${max}" step="${it.step||1}" value="${qty}" data-id="${esc(it.id)}" aria-label="Количество: ${esc(it.name)}"><span class="qty-pill" data-qty="${esc(it.id)}">${qtyFmt(qty)} ${esc(it.unit)}</span></div><div class="range-scale"><span>0</span><span>${qtyFmt(max)} ${esc(it.unit)}</span></div></div>
+      <div class="item-aside"><label class="buy-check"><input class="bought-check" type="checkbox" data-id="${esc(it.id)}" ${bought?"checked":""}> Куплено</label><input class="actual-input" type="number" min="0" step="1" value="${Math.round(actual)}" data-id="${esc(it.id)}" aria-label="Фактически заплачено"><input class="buyer-input" type="text" maxlength="60" placeholder="Кто купил" value="${esc(state.buyer?.[it.id]||"")}" data-id="${esc(it.id)}" aria-label="Кто купил"></div></div>
+    <div class="item-note">${esc(it.note||"")} <span style="display:block;margin-top:3px">${esc(selection?.source||it.source||"")}</span>${selection?.url?`<a href="${esc(selection.url)}" target="_blank" rel="noopener">Официальный источник выбранного варианта ↗</a>`:(it.url?`<a href="${esc(it.url)}" target="_blank" rel="noopener">Проверить источник цены ↗</a>`:"")}</div>
+  </div>`;
+}
+function updateSummary(){
+  const b=budget();
+  document.getElementById("collected").textContent=money(b.collected);
+  document.getElementById("collectedSub").textContent=`${state.config.paidPeople} человек × ${money(state.config.contribution)}`;
+  document.getElementById("expected").textContent=money(b.expected);
+  document.getElementById("expectedSub").textContent=`${state.config.expectedPeople} человек × ${money(state.config.contribution)}`;
+  document.getElementById("rentValue").textContent=money(b.rent);
+  document.getElementById("plannedTotal").textContent=money(b.planned);
+  document.getElementById("perPerson").textContent=`≈${money(b.planned/Math.max(1,state.config.guests))} на человека · ${state.config.guests} гостей`;
+  document.getElementById("forecastLeft").textContent=money(b.leftForecast);
+  document.getElementById("forecastCaption").textContent=`${money(b.availableForecast)} доступны на закупки − ${money(b.planned)} план закупок`;
+  document.getElementById("cashLeft").textContent=money(b.leftNow);
+  document.getElementById("actualSpent").textContent=money(b.actual);
+  document.getElementById("cashChip").className="balance-chip "+(b.leftNow<0?"danger":b.leftNow<3000?"warning":"");
+  document.getElementById("hero").classList.toggle("over",b.leftForecast<0);
+  const limit=Math.max(0,b.availableForecast),pct=limit===0?(b.planned>0?100:0):Math.round(b.planned/limit*100);
+  document.getElementById("budgetPercent").textContent=`${pct}%`;
+  const fill=document.getElementById("meterFill");fill.style.width=Math.min(100,pct)+"%";fill.classList.toggle("over",b.leftForecast<0);
+  document.getElementById("spentLabel").textContent=`${money(b.planned)} запланировано`;
+  document.getElementById("limitLabel").textContent=`из ${money(b.availableForecast)}`;
+  const overNote=document.getElementById("overNote");
+  if(b.leftForecast<0)overNote.textContent=`Превышение прогнозного бюджета: ${money(-b.leftForecast)}. Уменьши несколько позиций или пересмотри бюджет.`;
+  else overNote.textContent="";
+  document.getElementById("paidPeople").value=state.config.paidPeople;
+  document.getElementById("expectedPeople").value=state.config.expectedPeople;
+  document.getElementById("contribution").value=state.config.contribution;
+  document.getElementById("rent").value=state.config.rent;
+  document.getElementById("guestCount").value=state.config.guests;
+  updateCategoryTotals();renderRecommendations();
+}
+function updateCategoryTotals(){
+  const grouped={};state.items.forEach(it=>(grouped[it.category]??=[]).push(it));
+  Object.entries(grouped).forEach(([cat,rows])=>{const el=document.querySelector(`[data-category-total="${CSS.escape(cat)}"]`);if(el)el.textContent=money(rows.reduce((s,it)=>s+itemTotal(it),0));});
+  const maxVal=Math.max(1,...Object.values(grouped).map(rows=>rows.reduce((s,it)=>s+itemTotal(it),0)));
+  document.getElementById("categoryBars").innerHTML=categoriesOrder.filter(c=>grouped[c]?.length).map(cat=>{const total=grouped[cat].reduce((s,it)=>s+itemTotal(it),0);return `<div class="cat-bar"><div class="cat-bar-head"><span>${esc(cat)}</span><strong>${money(total)}</strong></div><div class="bar"><i style="width:${total/maxVal*100}%"></i></div></div>`;}).join("");
+}
+function weightKg(it,qty){
+  if(!qty)return 0;
+  if(it.id==="item-16")return qty*.5; // 10 eggs, roughly 500 g net
+  if(it.id==="item-17")return qty*.30;
+  if(it.id==="item-19")return qty*.8;
+  if(it.unit.includes("кг"))return qty;
+  const g=it.unit.match(/(\d+(?:[.,]\d+)?)\s*г/i);if(g)return qty*Number(g[1].replace(',','.'))/1000;
+  const l=it.unit.match(/(\d+(?:[.,]\d+)?)\s*л/i);if(l)return qty*Number(l[1].replace(',','.'));
+  const snackUnits={"item-27":.25,"item-28":.30,"item-29":.3,"item-30":.4};
+  if(snackUnits[it.id])return qty*snackUnits[it.id];
+  return 0;
+}
+function litres(it,qty){const m=it.unit.match(/(\d+(?:[.,]\d+)?)\s*л/i);return m?qty*Number(m[1].replace(',','.')):0;}
+function grade(value,levels){
+  if(value<levels[0])return {emoji:"🤏",label:"Очень мало",cls:"low"};
+  if(value<levels[1])return {emoji:"😬",label:"Мало",cls:"low"};
+  if(value<levels[2])return {emoji:"🙂",label:"Сойдёт",cls:""};
+  if(value<=levels[3])return {emoji:"😋",label:"Хорошо",cls:"good"};
+  return {emoji:"🐷",label:"Перебор",cls:"over"};
+}
+function renderRecommendations(){
+  const guests=Math.max(1,state.config.guests);
+  const meat=state.items.filter(it=>it.category==="Мясо и рыба"&&!/форел|рыб/i.test(it.name)).reduce((s,it)=>s+weightKg(it,itemQty(it)),0)/guests;
+  const fish=state.items.filter(it=>it.category==="Мясо и рыба"&&/форел|рыб/i.test(it.name)).reduce((s,it)=>s+weightKg(it,itemQty(it)),0)/guests;
+  const veg=state.items.filter(it=>it.category==="Овощи, фрукты и гарниры").reduce((s,it)=>s+weightKg(it,itemQty(it)),0)/guests;
+  const salad=state.items.filter(it=>it.category==="Салаты и гарниры").reduce((s,it)=>s+weightKg(it,itemQty(it)),0)/guests;
+  const snacks=state.items.filter(it=>it.category==="Закуски и нарезки").reduce((s,it)=>s+weightKg(it,itemQty(it)),0)/guests;
+  const drinks=state.items.filter(it=>it.category==="Напитки").reduce((s,it)=>s+litres(it,itemQty(it)),0)/guests;
+  const fruits=state.items.filter(it=>["item-34","item-35"].includes(it.id)||/фрукт/i.test(it.name)).reduce((s,it)=>s+weightKg(it,itemQty(it)),0)/guests;
+  const cake=state.items.filter(it=>it.category==="Сладости и десерты"&&/торт|пирог/i.test(it.name)).reduce((s,it)=>s+weightKg(it,itemQty(it)),0)/guests;
+  const cards=[
+    {name:"Мясо для мангала",v:meat,unit:"г / человек",show:Math.round(meat*1000),levels:[.22,.30,.38,.50],detail:"Ориентир: 350–500 г сырого мяса на человека. Форель отдельно."},
+    {name:"Овощи и гарниры",v:veg,unit:"г / человек",show:Math.round(veg*1000),levels:[.12,.20,.28,.48],detail:"Ориентир: 250–450 г, включая картофель и овощи для гриля."},
+    {name:"Салат (по ингредиентам)",v:salad,unit:"г / человек",show:Math.round(salad*1000),levels:[.07,.10,.13,.21],detail:"Ориентир: 100–200 г готового салата. Это оценка по весу ингредиентов."},
+    {name:"Закуски и нарезки",v:snacks,unit:"г / человек",show:Math.round(snacks*1000),levels:[.06,.09,.12,.21],detail:"Ориентир: 120–200 г на человека, хлеб и снеки тоже учтены."},
+    {name:"Безалкогольные напитки",v:drinks,unit:"л / человек",show:fmt2.format(drinks),levels:[.8,1.2,1.5,2.7],detail:"Ориентир: 1,5–2,5 л на человека на мероприятие."},
+    {name:"Фрукты",v:fruits,unit:"г / человек",show:Math.round(fruits*1000),levels:[.07,.11,.14,.23],detail:"Ориентир: 150–250 г на человека."},
+    {name:"Торт / десерт",v:cake,unit:"г / человек",show:Math.round(cake*1000),levels:[.03,.05,.07,.13],detail:"Ориентир: 70–120 г на человека."},
+    {name:"Рыба для закусок",v:fish,unit:"г / человек",show:Math.round(fish*1000),levels:[.005,.01,.015,.04],detail:"Небольшая закуска: примерно 15–40 г на человека достаточно."}
+  ];
+  document.getElementById("recommendationCards").innerHTML=cards.map(c=>{const g=grade(c.v,c.levels);return `<article class="rec-card"><div class="rec-top"><span class="rec-name">${esc(c.name)}</span><span class="rec-rating ${g.cls}">${g.emoji} ${g.label}</span></div><div class="rec-value">${c.show} ${c.unit}</div><div class="rec-detail">${esc(c.detail)}</div></article>`;}).join("");
+}
+function onQty(e){const id=e.target.dataset.id,qty=Number(e.target.value)||0;state.qty[id]=qty;const it=getItem(id),row=e.target.closest('.item');row.querySelector(`[data-qty="${id}"]`).textContent=`${qtyFmt(qty)} ${it.unit}`;row.querySelector('.item-amount').textContent=money(itemTotal(it));if(state.bought[id]&&!state.actualOverrides[id]){state.actualTotals[id]=itemTotal(it);row.querySelector('.actual-input').value=Math.round(itemTotal(it));}updateSummary();save();}
+function onBought(e){const id=e.target.dataset.id;state.bought[id]=e.target.checked;if(e.target.checked){if(!state.actualOverrides[id])state.actualTotals[id]=itemTotal(getItem(id));}else{delete state.actualTotals[id];delete state.actualOverrides[id];}e.target.closest('.item').classList.toggle('bought',e.target.checked);e.target.closest('.item').querySelector('.actual-input').value=Math.round(state.actualTotals[id]||0);updateSummary();save();}
+function onActual(e){const id=e.target.dataset.id;state.actualTotals[id]=Math.max(0,Number(e.target.value)||0);state.actualOverrides[id]=true;updateSummary();save();}
+function onBuyer(e){const id=e.target.dataset.id;const name=String(e.target.value||"").trim();if(name)state.buyer[id]=name;else delete state.buyer[id];save();}
+function changeGuests(next){next=Math.max(1,Math.min(100,Math.round(Number(next)||1)));const prev=Math.max(1,Number(state.config.guests)||26);if(next!==prev){const ratio=next/prev;state.items.forEach(it=>{const old=Number(state.qty[it.id])||0,step=Number(it.step)||1;state.qty[it.id]=Number((Math.round((old*ratio)/step)*step).toFixed(3));});state.config.guests=next;renderCategories();updateSummary();save();}}
+document.getElementById("guestCount").addEventListener("change",e=>changeGuests(e.target.value));
+document.getElementById("guestMinus").addEventListener("click",()=>changeGuests(state.config.guests-1));
+document.getElementById("guestPlus").addEventListener("click",()=>changeGuests(state.config.guests+1));
+["paidPeople","expectedPeople","contribution","rent"].forEach(id=>document.getElementById(id).addEventListener("change",e=>{state.config[id]=Math.max(0,Number(e.target.value)||0);updateSummary();save();}));
+
+function openModal(id){const el=document.getElementById(id);el.hidden=false;document.body.style.overflow="hidden";}
+function closeModals(){document.querySelectorAll('.modal-backdrop').forEach(x=>x.hidden=true);document.body.style.overflow="";}
+document.querySelectorAll('[data-close-modal]').forEach(el=>el.addEventListener('click',closeModals));
+document.querySelectorAll('.modal-backdrop').forEach(el=>el.addEventListener('click',e=>{if(e.target===el)closeModals();}));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModals();});
+let modalItemId=null;
+function offerCard(offer,index,selected){return `<article class="offer-card ${selected?"selected":""}"><div><div class="offer-store">${esc(offer.store)}</div><div class="offer-name">${esc(offer.name)}</div><div class="offer-price">${priceFmt(offer.price)} <span style="font-size:10px;color:var(--muted);font-weight:650">/ ${esc((getItem(modalItemId)||{}).unit||"")}</span></div><div class="offer-note">${esc(offer.priceLabel||"")}<br>${esc(offer.note||"")}</div><a class="offer-link" href="${esc(offer.url)}" target="_blank" rel="noopener">${esc(offer.source||"Открыть источник цены")} ↗</a></div><div class="offer-actions"><button class="offer-select" type="button" data-select-offer="${index}">${selected?"Выбрано":"Выбрать · обновить цену"}</button></div></article>`;}
+function openProduct(id){const it=getItem(id);if(!it)return;modalItemId=id;const selection=state.selectedOffers[id];const offers=PRODUCT_OFFERS[id]||PRODUCT_OFFERS[it.catalogId]||[];document.getElementById('productModalTitle').textContent=it.name;document.getElementById('productModalSubtitle').textContent=`${qtyFmt(itemQty(it))} ${it.unit} · текущая цена ${money(itemPrice(it))} за единицу · сумма ${money(itemTotal(it))}`;
+ const currentSource=selection?.source||it.source||"Источник не указан";const currentUrl=selection?.url||it.url||"";const currentStore=selection?.store||(it.source?.split(":")[0]||"Текущая цена сметы");
+ document.getElementById('productModalContent').innerHTML=`<div class="modal-section-title">Сейчас выбрано</div><article class="offer-card current-offer"><div><div class="offer-store">${esc(currentStore)}</div><div class="offer-name">${esc(selection?.name||it.name)}</div><div class="offer-price">${priceFmt(itemPrice(it))} / ${esc(it.unit)}</div><div class="offer-note">${esc(currentSource)}<br>Цена из сметы или выбранного источника. Проверь итог в корзине магазина по адресу доставки.</div>${currentUrl?`<a class="offer-link" href="${esc(currentUrl)}" target="_blank" rel="noopener">Открыть источник текущей цены ↗</a>`:""}</div><div class="offer-actions"><span class="tag verified">Текущий выбор</span></div></article>
+ <div class="modal-section-title">Другие варианты этого товара</div><div class="offer-list">${offers.length?offers.map((o,i)=>offerCard(o,i,selection?.url===o.url&&selection?.price===o.price)).join(""):`<div class="catalog-empty">Пока не нашёл достаточно надёжных карточек-аналоги для этой позиции. Можно поправить цену вручную или выбрать другую позицию из каталога.</div>`}</div>
+ <div class="price-adjust"><div class="modal-section-title" style="margin-top:0">Указать цену вручную</div><div class="price-adjust-row"><div><label for="manualPrice">Цена за ${esc(it.unit)}, ₽</label><input id="manualPrice" type="number" min="0" step="0.01" value="${itemPrice(it)}"></div><button class="btn" id="applyManualPrice" type="button">Применить цену</button></div><div class="offer-note">Ручная цена заменит текущую в расчёте. При желании укажи ссылку на товар в поле источника (необязательно).</div><div class="price-adjust-row" style="margin-top:8px"><div style="flex:1"><label for="manualSource">Магазин / источник (необязательно)</label><input id="manualSource" type="text" style="width:100%" placeholder="Например, Лента, карта №1" value="${esc(selection?.store||"")}"></div><div style="flex:1"><label for="manualUrl">Ссылка на товар (необязательно)</label><input id="manualUrl" type="url" style="width:100%" placeholder="https://…" value="${esc(selection?.url||"")}"></div></div></div>
+ <div class="modal-foot-actions"><button class="btn danger" id="deleteProduct" type="button">Убрать позицию из корзины</button><button class="btn" type="button" data-close-modal>Закрыть</button></div>`;
+ document.getElementById('productModalContent').querySelectorAll('[data-select-offer]').forEach(btn=>btn.addEventListener('click',()=>selectOffer(id,offers[Number(btn.dataset.selectOffer)])));
+ document.getElementById('productModalContent').querySelector('[data-close-modal]')?.addEventListener('click',closeModals);
+ document.getElementById('applyManualPrice').addEventListener('click',()=>{const p=Math.max(0,Number(document.getElementById('manualPrice').value)||0);const store=document.getElementById('manualSource').value.trim()||"Цена введена вручную";const url=document.getElementById('manualUrl').value.trim();state.prices[id]=p;state.selectedOffers[id]={store,name:"Пользовательская цена",price:p,url,source:"Цена указана организатором вручную",note:"Сверить перед покупкой."};if(state.bought[id]&&!state.actualOverrides[id])state.actualTotals[id]=itemTotal(it);closeModals();renderCategories();updateSummary();save();});
+ document.getElementById('deleteProduct').addEventListener('click',()=>{if(!confirm(`Убрать «${it.name}» из корзины?`))return;state.items=state.items.filter(x=>x.id!==id);[state.qty,state.prices,state.selectedOffers,state.bought,state.buyer,state.actualTotals,state.actualOverrides,state.priceMeta].forEach(obj=>{if(obj)delete obj[id];});closeModals();renderCategories();updateSummary();save();});
+ openModal('productBackdrop');}
+function selectOffer(id,offer){if(!offer)return;state.prices[id]=offer.price;state.selectedOffers[id]=clone(offer);const it=getItem(id);if(state.bought[id]&&!state.actualOverrides[id])state.actualTotals[id]=itemTotal(it);closeModals();renderCategories();updateSummary();save();}
+function openCatalog(){document.getElementById('catalogSearch').value="";renderCatalog();openModal('catalogBackdrop');document.getElementById('catalogSearch').focus();}
+function renderCatalog(){const q=(document.getElementById('catalogSearch').value||"").toLowerCase().trim();const activeIds=new Set(state.items.map(it=>it.catalogId||it.id));const matches=CATALOG.filter(it=>`${it.name} ${it.category}`.toLowerCase().includes(q));document.getElementById('catalogList').innerHTML=matches.length?matches.map(it=>{const active=activeIds.has(it.id);return `<div class="catalog-row"><div><div class="catalog-row-name">${esc(it.name)}</div><div class="catalog-row-meta">${esc(it.category)} · ${priceFmt(it.price)} / ${esc(it.unit)} · ${esc(it.source?it.source.split(":")[0]:"Источник в смете")}</div>${it.url?`<a class="offer-link" href="${esc(it.url)}" target="_blank" rel="noopener">Проверить цену ↗</a>`:""}</div><button type="button" class="btn ${active?"":"primary"}" data-add-catalog="${esc(it.id)}" ${active?"disabled":""}>${active?"Уже в корзине":"Добавить"}</button></div>`;}).join(""):`<div class="catalog-empty">По этому запросу ничего не найдено.</div>`;
+ document.getElementById('catalogList').querySelectorAll('[data-add-catalog]').forEach(btn=>btn.addEventListener('click',()=>addFromCatalog(btn.dataset.addCatalog)));}
+function addFromCatalog(id){const base=CATALOG.find(x=>x.id===id);if(!base)return;const item=clone(base);item.catalogId=base.id;if(state.items.some(x=>(x.catalogId||x.id)===base.id))return;item.id=base.id;state.items.push(item);state.qty[item.id]=0;state.prices[item.id]=item.price;renderCatalog();renderCategories();updateSummary();save();}
+document.getElementById('addProductBtn').addEventListener('click',openCatalog);
+document.getElementById('catalogSearch').addEventListener('input',renderCatalog);
+
+// --- Semi-automatic price refresh via the official Lenta MCP catalog ---
+const LENTA_MCP_URL="https://mcp.lenta.com/mcp";
+let mcpRequestId=0;
+let mcpSessionId=null;
+let mcpProtocolVersion=null;
+function parseMcpPayload(textValue){
+  if(!textValue)return null;
+  const trimmed=textValue.trim();
+  if(trimmed.startsWith("data:")||trimmed.includes("\ndata:")){
+    const chunks=trimmed.split(/\r?\n/).filter(line=>line.startsWith("data:")).map(line=>line.slice(5).trim()).filter(Boolean);
+    for(let i=chunks.length-1;i>=0;i--){try{return JSON.parse(chunks[i]);}catch(_){}}
+  }
+  try{return JSON.parse(trimmed);}catch(_){
+    const start=trimmed.indexOf("{");const end=trimmed.lastIndexOf("}");
+    if(start>=0&&end>start){try{return JSON.parse(trimmed.slice(start,end+1));}catch(_){}}
+  }
+  return {rawText:trimmed};
+}
+async function mcpPost(payload,allowEmpty=false){
+  const headers={"Content-Type":"application/json","Accept":"application/json, text/event-stream"};
+  if(mcpSessionId)headers["mcp-session-id"]=mcpSessionId;
+  if(mcpProtocolVersion)headers["MCP-Protocol-Version"]=mcpProtocolVersion;
+  const response=await fetch(LENTA_MCP_URL,{method:"POST",headers,body:JSON.stringify(payload)});
+  const nextSession=response.headers.get("mcp-session-id");if(nextSession)mcpSessionId=nextSession;
+  const body=await response.text();
+  if(!response.ok)throw new Error(`Сервер «Ленты» ответил HTTP ${response.status}${body?`: ${body.slice(0,220)}`:""}`);
+  if(!body&&allowEmpty)return null;
+  const parsed=parseMcpPayload(body);
+  if(parsed?.error)throw new Error(parsed.error.message||"Ошибка MCP-сервера");
+  return parsed;
+}
+async function initializeLentaMcp(){
+  const initialized=await mcpPost({jsonrpc:"2.0",id:++mcpRequestId,method:"initialize",params:{protocolVersion:mcpProtocolVersion,capabilities:{},clientInfo:{name:"holiday-budget-planner",version:"3.0.0"}}});
+  mcpProtocolVersion=initialized?.result?.protocolVersion||"2025-03-26";
+  await mcpPost({jsonrpc:"2.0",method:"notifications/initialized",params:{}},true);
+  const listed=await mcpPost({jsonrpc:"2.0",id:++mcpRequestId,method:"tools/list",params:{}});
+  const tools=listed?.result?.tools;
+  if(!Array.isArray(tools)||!tools.length)throw new Error("Сервер доступен, но не вернул список инструментов MCP.");
+  return tools;
+}
+function findMcpTool(tools,patterns){return tools.find(t=>patterns.some(re=>re.test(t.name||"")));}
+function schemaArgs(tool,ctx){
+  const schema=tool?.inputSchema||{};const props=schema.properties||{};const required=Array.isArray(schema.required)?schema.required:[];const args={};
+  for(const [key,def] of Object.entries(props)){
+    const k=key.toLowerCase();const desc=String(def?.description||"").toLowerCase();const enumVals=Array.isArray(def?.enum)?def.enum:null;
+    if(/address|delivery.?address|postal.?address/.test(k)||/delivery address|street address/.test(desc))args[key]=ctx.address;
+    else if(/latitude|(^|_)lat($|_)/.test(k))continue;
+    else if(/longitude|(^|_)lon(gitude)?($|_)/.test(k))continue;
+    else if(/query|search|product.?name|(^|_)text($|_)/.test(k))args[key]=ctx.query;
+    else if(/store|hub|shop|location.?id/.test(k)&&ctx.storeId!==undefined&&ctx.storeId!==null)args[key]=ctx.storeId;
+    else if(/format|store.?type|hub.?type/.test(k)&&enumVals?.length)args[key]=enumVals.includes("hyper")?"hyper":enumVals[0];
+    else if(/limit|count|page.?size|max.?results/.test(k))args[key]=Math.min(5,Number(def?.maximum)||5);
+  }
+  for(const key of required){
+    if(args[key]!==undefined)continue;
+    const k=key.toLowerCase();
+    if(/address|location/.test(k))args[key]=ctx.address;
+    else if(/query|search|text|product/.test(k))args[key]=ctx.query;
+    else if(/store|hub|shop/.test(k)&&ctx.storeId!==undefined&&ctx.storeId!==null)args[key]=ctx.storeId;
+    else if(/format|type/.test(k))args[key]="hyper";
+    else throw new Error(`Не удалось заполнить обязательный параметр «${key}» инструмента ${tool.name}.`);
+  }
+  return args;
+}
+async function callMcpTool(tool,ctx){
+  const args=schemaArgs(tool,ctx);
+  const reply=await mcpPost({jsonrpc:"2.0",id:++mcpRequestId,method:"tools/call",params:{name:tool.name,arguments:args}});
+  const result=reply?.result;
+  if(result?.isError){const msg=(result.content||[]).map(x=>x.text||"").join(" ");throw new Error(msg||`Ошибка инструмента ${tool.name}`);}
+  return result;
+}
+function parseTextJson(s){try{return JSON.parse(s);}catch(_){return null;}}
+function collectRoots(result){
+  const roots=[];if(result?.structuredContent)roots.push(result.structuredContent);if(result?.result)roots.push(result.result);
+  if(Array.isArray(result?.content))for(const c of result.content){if(c?.text){const parsed=parseTextJson(c.text)||parseMcpPayload(c.text);if(parsed&&typeof parsed==="object"&&!parsed.rawText)roots.push(parsed);}}
+  return roots.length?roots:[result];
+}
+function findStoreId(root){
+  const candidates=[];const seen=new Set();
+  function walk(x){if(!x||typeof x!=="object"||seen.has(x))return;seen.add(x);if(Array.isArray(x)){x.forEach(walk);return;}
+    const vals=Object.entries(x);const text=JSON.stringify(x).toLowerCase();
+    const idEntry=vals.find(([k,v])=>/^(hub_?id|store_?id|id)$/i.test(k)&&((typeof v==="string"&&v.trim())||(typeof v==="number")));
+    if(idEntry)candidates.push({id:idEntry[1],score:(/hyper|гипер/.test(text)?4:0)+(/store|hub|магазин/.test(text)?1:0)});
+    vals.forEach(([,v])=>walk(v));
+  }
+  walk(root);candidates.sort((a,b)=>b.score-a.score);return candidates[0]?.id??null;
+}
+function numFrom(v){if(typeof v==="number"&&Number.isFinite(v))return v;if(typeof v==="string"){const m=v.replace(/\s/g,"").replace(",",".").match(/-?\d+(?:\.\d+)?/);if(m)return Number(m[0]);}if(v&&typeof v==="object"){for(const k of ["amount","value","current","price"])if(v[k]!==undefined){const n=numFrom(v[k]);if(n!==null)return n;}}return null;}
+function firstValue(obj,keys){for(const k of keys)if(obj?.[k]!==undefined&&obj[k]!==null){const n=numFrom(obj[k]);if(n!==null)return {key:k,value:n,raw:obj[k]};}return null;}
+function parseWeight(obj){
+  const candidates=[obj.weight,obj.netWeight,obj.net_weight,obj.packageSize,obj.package_size,obj.volume,obj.size,obj.quantity,obj.packaging];
+  for(const v of candidates){if(v===undefined||v===null)continue;const t=String(typeof v==="object"?(v.value??v.amount??v.label??JSON.stringify(v)):v).toLowerCase().replace(",",".");const m=t.match(/(\d+(?:\.\d+)?)\s*(кг|kg|г|гр|g|л|l|мл|ml)/i);if(m){let n=Number(m[1]);const u=m[2].toLowerCase();if(["г","гр","g"].includes(u))n/=1000;if(["мл","ml"].includes(u))n/=1000;return {value:n,unit:["л","l","мл","ml"].includes(u)?"л":"кг"};}}
+  return null;
+}
+function extractProductCandidates(result,item){
+  const roots=collectRoots(result);const found=[];const seen=new Set();
+  function walk(x){if(!x||typeof x!=="object"||seen.has(x))return;seen.add(x);if(Array.isArray(x)){x.forEach(walk);return;}
+    const name=String(x.name??x.title??x.product_name??x.productName??x.display_name??"").trim();
+    const p=firstValue(x,["price_per_kg","pricePerKg","price_per_litre","pricePerLitre","unit_price","unitPrice","current_price","currentPrice","sale_price","salePrice","final_price","finalPrice","price","cost"]);
+    if(name&&p){
+      const unit=String(x.price_unit??x.priceUnit??x.unit_label??x.unitLabel??x.unit??x.measure_unit??"").trim();
+      const url=String(x.url??x.product_url??x.productUrl??x.link??x.href??"");
+      const store=String(x.store_name??x.storeName??x.store??x.hub_name??x.hubName??"Лента");
+      const weight=parseWeight(x);let comparablePrice=null;let basis="";
+      if(/price_per_kg|pricePerKg/i.test(p.key)&&item.unit==="кг"){comparablePrice=p.value;basis="цена за кг";}
+      else if(/price_per_litre|pricePerLitre/i.test(p.key)&&item.unit==="л"){comparablePrice=p.value;basis="цена за литр";}
+      else if(/unit_price|unitPrice/i.test(p.key)&&unit){
+        if(item.unit==="кг"&&/кг|kg/i.test(unit)){comparablePrice=p.value;basis=unit;}
+        else if(item.unit==="л"&&/л|литр|l\b/i.test(unit)){comparablePrice=p.value;basis=unit;}
+        else if(/шт|уп|pack|piece/i.test(unit)&&/шт|уп\./i.test(item.unit)){comparablePrice=p.value;basis=unit;}
+      }
+      if(comparablePrice===null&&weight&&((item.unit==="кг"&&weight.unit==="кг")||(item.unit==="л"&&weight.unit==="л"))){comparablePrice=p.value/weight.value;basis=`упаковка ${weight.value} ${weight.unit}`;}
+      if(comparablePrice===null&&/за\s*(кг|килограмм)/i.test(unit)&&item.unit==="кг"){comparablePrice=p.value;basis=unit;}
+      const key=[name,p.value,url].join("|");if(!found.some(z=>z.key===key))found.push({key,name,rawPrice:p.value,price:comparablePrice??p.value,comparable:comparablePrice!==null,priceBasis:basis||`не удалось однозначно определить единицу (${unit||"не указана"})`,unit,store,url,source:"Официальный каталог «Ленты»",discount:String(x.discount??x.discount_percent??x.discountPercent??""),stock:String(x.stock??x.availability??x.available??""),weight:weight?`${weight.value} ${weight.unit}`:"",score:textMatchScore(item.name,name)});
+    }
+    Object.values(x).forEach(walk);
+  }
+  roots.forEach(walk);return found.sort((a,b)=>b.score-a.score).slice(0,4);
+}
+function textMatchScore(a,b){
+ const norm=s=>String(s||"").toLowerCase().replace(/ё/g,"е").replace(/[^\p{L}\p{N}]+/gu," ").split(/\s+/).filter(w=>w.length>2&&!/^(для|из|на|при|кг|упаковка|охлажденный|замороженный|россия|товар|лента|fresh)$/.test(w));
+ const aa=new Set(norm(a)),bb=new Set(norm(b));if(!aa.size||!bb.size)return 0;let hit=0;for(const w of aa)if(bb.has(w))hit++;return hit/Math.max(aa.size,Math.min(bb.size,aa.size+2));
+}
+function setPriceUpdateStatus(text,kind=""){const el=document.getElementById("priceUpdateStatus");el.textContent=text;el.className="price-update-status"+(kind?` ${kind}`:"");}
+function renderPriceUpdatePanel(){
+ const results=document.getElementById("priceUpdateResults");const rows=state.pendingPriceUpdates||[];
+ results.innerHTML=rows.map((entry,idx)=>{const change=entry.applied?"Применено":entry.comparable?"Можно применить":"Нужна проверка единицы";return `<article class="price-candidate"><div><div class="price-candidate-name">${esc(entry.itemName)} → ${esc(entry.name)}</div><div class="price-candidate-meta">${esc(entry.store||"Лента")} · ${esc(entry.priceBasis||"")} · совпадение ${(Math.round((entry.score||0)*100))}% · ${esc(entry.source||"")}${entry.url?` · <a href="${esc(entry.url)}" target="_blank" rel="noopener">карточка товара ↗</a>`:""}</div><div class="price-candidate-meta">${entry.applied?`Обновлено: ${esc(entry.appliedAt||"")}`:`Цена в каталоге: ${priceFmt(entry.price)} ${entry.comparable?`за ${esc(entry.itemUnit||"ед.")}`:"(единица не подтверждена)"} · текущая в смете: ${priceFmt(entry.oldPrice)}`}</div></div><div class="price-candidate-actions"><div class="price-candidate-price">${priceFmt(entry.price)}</div><button class="btn ${entry.comparable&&(entry.score||0)>=0.25&&!entry.applied?"primary":""}" type="button" data-apply-price="${idx}" ${entry.comparable&&(entry.score||0)>=0.25&&!entry.applied?"":"disabled"}>${entry.applied?"Применено":entry.comparable?"Применить цену":"Несопоставимо"}</button></div></article>`;}).join("");
+ results.querySelectorAll("[data-apply-price]").forEach(btn=>btn.addEventListener("click",()=>applyPriceCandidate(Number(btn.dataset.applyPrice))));
+ const history=state.priceHistory||[];document.getElementById("priceHistoryCount").textContent=String(history.length);
+ document.getElementById("priceHistoryList").innerHTML=history.length?history.slice(0,40).map(h=>`<div class="price-history-row"><div class="price-history-date">${esc(h.at||"")}</div><div><strong>${esc(h.itemName||"")}</strong><div class="price-history-store">${esc(h.store||"")} · ${esc(h.source||"")}</div></div><div class="price-history-change">${priceFmt(h.oldPrice)} → ${priceFmt(h.newPrice)}</div></div>`).join(""):`<div class="catalog-empty">Пока нет применённых обновлений. Найденные цены появятся здесь после подтверждения.</div>`;
+}
+function applyPriceCandidate(index){
+ const entry=state.pendingPriceUpdates?.[index];if(!entry||!entry.comparable||(entry.score||0)<0.25||entry.applied)return;
+ const it=getItem(entry.itemId);if(!it)return;
+ const oldPrice=itemPrice(it);const now=new Date().toLocaleString("ru-RU");
+ state.prices[it.id]=entry.price;state.selectedOffers[it.id]={store:entry.store||"Лента",name:entry.name,price:entry.price,url:entry.url||"",source:"Официальный MCP-каталог «Ленты» · "+entry.priceBasis,note:"Цена получена по запросу организатора; перед заказом проверить в корзине магазина."};
+ state.priceMeta=state.priceMeta||{};state.priceMeta[it.id]={checkedAt:now,source:"Официальный MCP-каталог «Ленты»",store:entry.store||"Лента",url:entry.url||""};
+ entry.applied=true;entry.appliedAt=now;entry.oldPrice=oldPrice;
+ state.priceHistory=state.priceHistory||[];state.priceHistory.unshift({at:now,itemId:it.id,itemName:it.name,store:entry.store||"Лента",oldPrice,newPrice:entry.price,source:"Официальный MCP-каталог «Ленты»",url:entry.url||""});state.priceHistory=state.priceHistory.slice(0,100);
+ if(state.bought[it.id]&&!state.actualOverrides[it.id])state.actualTotals[it.id]=itemTotal(it);
+ renderCategories();updateSummary();renderPriceUpdatePanel();save();
+}
+async function refreshPrices(){
+ const btn=document.getElementById("refreshPricesBtn");const progress=document.getElementById("priceUpdateProgress");const fill=document.getElementById("priceUpdateProgressFill");
+ mcpSessionId=null;mcpProtocolVersion=null;mcpRequestId=0;
+ const targets=state.items.filter(it=>itemQty(it)>0);
+ if(!targets.length){setPriceUpdateStatus("В корзине нет позиций с количеством больше нуля. Перед проверкой установи нужные количества.");return;}
+ btn.disabled=true;btn.textContent="Проверяю…";progress.hidden=false;fill.style.width="0%";document.getElementById("priceUpdateResults").innerHTML="";
+ try{
+   setPriceUpdateStatus("Подключаюсь к официальному каталогу «Ленты» и уточняю магазин для адреса мероприятия…");
+   const tools=await initializeLentaMcp();
+   const resolveTool=findMcpTool(tools,[/storefront_resolve_store/i,/resolve_store/i]);
+   const searchTool=findMcpTool(tools,[/storefront_products_search/i,/products_search/i,/product_search/i]);
+   if(!searchTool)throw new Error("В ответе MCP не найден инструмент поиска товаров (storefront_products_search). Обновление не выполнено.");
+   let storeId=null;
+   if(resolveTool){try{const resolved=await callMcpTool(resolveTool,{address:"Россия, Пермь, ул. Космонавта Леонова, 75а"});for(const root of collectRoots(resolved)){storeId=findStoreId(root);if(storeId!==null)break;}}catch(err){console.warn("Не удалось определить магазин по адресу",err);}}
+   state.pendingPriceUpdates=[];let completed=0;let foundCount=0;
+   for(const it of targets){
+     setPriceUpdateStatus(`Проверяю ${completed+1} из ${targets.length}: ${it.name}. Найденные варианты будут показаны ниже; текущий выбор не изменится автоматически.`);
+     const result=await callMcpTool(searchTool,{query:it.name,address:"Россия, Пермь, ул. Космонавта Леонова, 75а",storeId});
+     const offers=collectRoots(result).flatMap(root=>extractProductCandidates(root,it)).sort((a,b)=>b.score-a.score).slice(0,2);
+     if(offers.length){for(const offer of offers){state.pendingPriceUpdates.push({itemId:it.id,itemName:it.name,itemUnit:it.unit,...offer,oldPrice:itemPrice(it),applied:false});foundCount++;}}
+     completed++;fill.style.width=`${Math.round(completed/targets.length*100)}%`;renderPriceUpdatePanel();save();
+   }
+   if(foundCount){setPriceUpdateStatus(`Проверка завершена: найдено ${foundCount} вариантов для ${targets.length} активных позиций. Цены не заменены автоматически — нажми «Применить» только у подходящих товаров.`,"success");}
+   else setPriceUpdateStatus(`По ${targets.length} активным позициям ответ каталога не содержал распознанных карточек с ценой. Текущая смета не изменена. Проверь каталог вручную или повтори запрос позже.`,"error");
+   renderPriceUpdatePanel();save();
+ }catch(err){
+   console.error(err);let message=String(err?.message||err);
+   if(/failed to fetch|networkerror|load failed|cors/i.test(message))message="Браузер не смог обратиться к MCP-серверу напрямую (возможное ограничение CORS/локального файла). Цены не изменены. Для полностью рабочего обновления нужен небольшой HTTPS-прокси между HTML и API «Ленты».";
+   setPriceUpdateStatus(`Обновление не выполнено: ${message}`,"error");
+ }finally{btn.disabled=false;btn.textContent="↻ Обновить цены";progress.hidden=true;fill.style.width="0%";}
+}
+document.getElementById("refreshPricesBtn").addEventListener("click",refreshPrices);
+
+// --- XLSX export (self-contained; no CDN/library dependency) ---
+function xmlEscape(v){return String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");}
+function colName(n){let out="";while(n>0){const r=(n-1)%26;out=String.fromCharCode(65+r)+out;n=Math.floor((n-1)/26);}return out;}
+function xlsxCell(value,row,col,style=0,formula=null,cached=null){
+ const ref=colName(col)+row;const styleAttr=style?` s="${style}"`:"";
+ if(formula)return `<c r="${ref}"${styleAttr}><f>${xmlEscape(formula)}</f><v>${Number(cached)||0}</v></c>`;
+ if(typeof value==="number"&&Number.isFinite(value))return `<c r="${ref}"${styleAttr}><v>${value}</v></c>`;
+ if(typeof value==="boolean")return `<c r="${ref}" t="b"${styleAttr}><v>${value?1:0}</v></c>`;
+ return `<c r="${ref}" t="inlineStr"${styleAttr}><is><t xml:space="preserve">${xmlEscape(value)}</t></is></c>`;
+}
+function worksheetXml(rows,mergeRanges=[],headerRow=1,freezeRows=1){
+ const cols=Math.max(1,...rows.map(r=>r.length));const xmlRows=rows.map((r,ri)=>`<row r="${ri+1}">${r.map((v,ci)=>{if(v&&typeof v==="object"&&v.__formula)return xlsxCell(null,ri+1,ci+1,v.style||0,v.__formula,v.cached);return xlsxCell(v,ri+1,ci+1,(ri===headerRow-1?1:0));}).join("")}</row>`).join("");
+ const widths=Array.from({length:cols},(_,i)=>`<col min="${i+1}" max="${i+1}" width="${[26,42,12,14,14,16,20,36,12,20,18,22,32][i]||16}" customWidth="1"/>`).join("");
+ return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="${freezeRows}" topLeftCell="A${freezeRows+1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths}</cols><sheetData>${xmlRows}</sheetData>${mergeRanges.length?`<mergeCells count="${mergeRanges.length}">${mergeRanges.map(r=>`<mergeCell ref="${r}"/>`).join("")}</mergeCells>`:""}</worksheet>`;
+}
+function crc32(bytes){let crc=-1;for(let i=0;i<bytes.length;i++){crc^=bytes[i];for(let j=0;j<8;j++)crc=(crc>>>1)^((crc&1)?0xEDB88320:0);}return (crc^(-1))>>>0;}
+function u16(n){return [n&255,(n>>>8)&255];}function u32(n){return [n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255];}
+function makeStoredZip(files){
+ const enc=new TextEncoder();const locals=[];const centrals=[];let offset=0;
+ for(const file of files){const name=enc.encode(file.name),data=enc.encode(file.data),crc=crc32(data);const local=new Uint8Array([...u32(0x04034b50),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0),...u32(crc),...u32(data.length),...u32(data.length),...u16(name.length),...u16(0),...name,...data]);locals.push(local);
+  const central=new Uint8Array([...u32(0x02014b50),...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0),...u32(crc),...u32(data.length),...u32(data.length),...u16(name.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(offset),...name]);centrals.push(central);offset+=local.length;
+ }
+ const centralSize=centrals.reduce((a,b)=>a+b.length,0);const end=new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(centralSize),...u32(offset),...u16(0)]);
+ return new Blob([...locals,...centrals,end],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+function exportXlsx(){
+ const b=budget();const now=new Date().toLocaleString("ru-RU");
+ const headers=["Категория","Товар","Количество","Единица","Цена за единицу, ₽","Плановая сумма, ₽","Магазин / выбранный вариант","Ссылка на товар","Куплено","Кто купил","Фактически потрачено, ₽","Последняя проверка цены","Источник последней цены"];
+ const rows=[headers];let excelRow=4;
+ state.items.forEach(it=>{const sel=state.selectedOffers[it.id]||{};const meta=state.priceMeta?.[it.id]||{};rows.push([it.category,it.name,itemQty(it),it.unit,itemPrice(it),{__formula:`C${excelRow}*E${excelRow}`,cached:itemTotal(it)},sel.store||it.source?.split(":")[0]||"",sel.url||it.url||"",state.bought[it.id]?"Да":"Нет",state.bought[it.id]?(state.buyer?.[it.id]||""):"",state.bought[it.id]?(Number(state.actualTotals[it.id])||0):"",meta.checkedAt||"Не обновлялась",meta.source||sel.source||it.source||""]);excelRow++;});
+ // Title and summary rows precede the table; header is row 3 and data starts row 4.
+ rows.unshift(["Смета закупок · мероприятие в Перми","","Гостей",state.config.guests,"Собрано, ₽",b.collected,"Ожидается, ₽",b.expected,"Аренда, ₽",b.rent,"Останется после ожидаемых взносов, ₽",b.leftForecast]);
+ rows.unshift(["Смета актуальных товаров","","Сформировано",now]);
+ const dataStart=4;
+ rows.push(["","","","","ИТОГО",{__formula:`SUM(F${dataStart}:F${rows.length})`,cached:b.planned}]);
+ const historyRows=[["Дата и время","Товар","Магазин","Цена до, ₽","Цена после, ₽","Статус","Источник","Ссылка"]];
+ (state.priceHistory||[]).forEach(h=>historyRows.push([h.at||"",h.itemName||"",h.store||"",Number(h.oldPrice)||0,Number(h.newPrice)||0,"Цена применена организатором",h.source||"",h.url||""]));
+ if(historyRows.length===1)historyRows.push(["","Пока нет применённых обновлений","","","","","",""]);
+ const contentTypes=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`;
+ const rootRels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
+ const workbook=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Смета" sheetId="1" r:id="rId1"/><sheet name="История цен" sheetId="2" r:id="rId2"/></sheets><calcPr calcId="191029" fullCalcOnLoad="1" forceFullCalc="1"/></workbook>`;
+ const bookRels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+ const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF315F58"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" alignment="center" applyAlignment="1"/></cellXfs></styleSheet>`;
+ const file=makeStoredZip([{name:"[Content_Types].xml",data:contentTypes},{name:"_rels/.rels",data:rootRels},{name:"xl/workbook.xml",data:workbook},{name:"xl/_rels/workbook.xml.rels",data:bookRels},{name:"xl/styles.xml",data:styles},{name:"xl/worksheets/sheet1.xml",data:worksheetXml(rows,[],3,3)},{name:"xl/worksheets/sheet2.xml",data:worksheetXml(historyRows,[],1,1)}]);
+ const url=URL.createObjectURL(file);const a=document.createElement("a");a.href=url;a.download="Смета_мероприятие_Пермь.xlsx";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1200);
+}
+document.getElementById("exportXlsx").addEventListener("click",exportXlsx);
+
+document.getElementById("resetBtn").addEventListener("click",()=>{if(!confirm("Вернуть исходную смету и убрать все изменения?"))return;state={config:clone(DEFAULT_DATA.config),items:clone(DEFAULT_DATA.items),qty:Object.fromEntries(DEFAULT_DATA.items.map(x=>[x.id,x.q26])),prices:Object.fromEntries(DEFAULT_DATA.items.map(x=>[x.id,x.price])),selectedOffers:{},bought:{},buyer:{},actualTotals:{},actualOverrides:{},priceHistory:[],priceMeta:{},pendingPriceUpdates:[]};renderCategories();updateSummary();renderPriceUpdatePanel();save();});
+function download(filename,content,type){const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);}
+document.getElementById("exportJson").addEventListener("click",()=>download("smeta-prazdnik-perm.json",JSON.stringify(state,null,2),"application/json"));
+document.getElementById("exportCsv").addEventListener("click",()=>{const header=["Категория","Позиция","Количество","Единица","Цена за единицу","Плановая сумма","Магазин/вариант","Ссылка на источник","Куплено","Кто купил","Фактически потрачено","Последняя проверка цены"];const lines=[header,...state.items.map(it=>[it.category,it.name,itemQty(it),it.unit,itemPrice(it),itemTotal(it),state.selectedOffers[it.id]?.store||"",state.selectedOffers[it.id]?.url||it.url||"",state.bought[it.id]?"Да":"Нет",state.bought[it.id]?(state.buyer?.[it.id]||""):"",state.bought[it.id]?(state.actualTotals[it.id]||0):"",state.priceMeta?.[it.id]?.checkedAt||""])];const csv=lines.map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(";")).join("\r\n");download("smeta-prazdnik-perm.csv","\ufeff"+csv,"text/csv;charset=utf-8");});
+document.getElementById("importBtn").addEventListener("click",()=>document.getElementById("importFile").click());
+document.getElementById("importFile").addEventListener("change",async e=>{const file=e.target.files[0];if(!file)return;try{const parsed=JSON.parse(await file.text());if(!parsed||!parsed.config||!parsed.qty)throw new Error("Неверный формат сметы");state={...state,...parsed};if(!Array.isArray(state.items))state.items=clone(DEFAULT_DATA.items);state.selectedOffers=state.selectedOffers||{};renderCategories();updateSummary();renderPriceUpdatePanel();save();}catch(err){alert("Не удалось импортировать файл: "+err.message);}e.target.value="";});
+renderCategories();updateSummary();renderPriceUpdatePanel();save();
+</script>
+</body>
+</html>
