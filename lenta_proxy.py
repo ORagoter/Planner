@@ -1,33 +1,61 @@
 #!/usr/bin/env python3
 """Local same-origin proxy for the official Lenta MCP endpoint.
 
-The application stays in the browser. This tiny standard-library server only:
-- serves the planner HTML on 127.0.0.1;
-- forwards MCP requests to https://mcp.lenta.com/mcp;
-- returns a local health check.
-
-No tokens or credentials are stored. The server listens on loopback only.
+Serves the planner from this folder and forwards MCP requests to Lenta.
+Uses only the Python standard library; listens on loopback only.
 """
 from __future__ import annotations
 
 import json
+import os
+import re
 import sys
 import urllib.error
 import urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Optional
 from urllib.parse import quote, urlsplit
 import webbrowser
 
 HOST = "127.0.0.1"
-PORT = 8765
-APP_FILE = "Планировщик_праздника_Пермь_v4.html"
+PORT = int(os.environ.get("PLANNER_PORT", "8765"))
 UPSTREAM = "https://mcp.lenta.com/mcp"
 ROOT = Path(__file__).resolve().parent
+PREFERRED_APP_FILES = (
+    "index.html",
+    "Планировщик_праздника_Пермь_v5.html",
+    "Планировщик_праздника_Пермь_v4.html",
+    "Планировщик_праздника_Пермь_v3.html",
+)
+APP_FILE: Optional[str] = None
+
+
+def find_app_file() -> Optional[str]:
+    """Find the planner HTML beside this script; allow custom PLANNER_HTML."""
+    configured = os.environ.get("PLANNER_HTML", "").strip()
+    candidates = ([configured] if configured else []) + list(PREFERRED_APP_FILES)
+    for name in candidates:
+        candidate = (ROOT / name).resolve()
+        if candidate.parent == ROOT and candidate.is_file() and candidate.suffix.lower() == ".html":
+            return candidate.name
+
+    html_files = [p for p in ROOT.glob("*.html") if p.is_file()]
+    planner_files = [p for p in html_files if "планировщик" in p.name.lower() or "planner" in p.name.lower()]
+    if len(planner_files) == 1:
+        return planner_files[0].name
+    if planner_files:
+        def version_key(path: Path) -> tuple[int, int]:
+            match = re.search(r"v(\d+)", path.stem, re.IGNORECASE)
+            return (int(match.group(1)) if match else 0, path.stat().st_mtime_ns)
+        return max(planner_files, key=version_key).name
+    if len(html_files) == 1:
+        return html_files[0].name
+    return None
 
 
 class PlannerHandler(SimpleHTTPRequestHandler):
-    server_version = "PartyPlannerLocal/1.0"
+    server_version = "PartyPlannerLocal/1.1"
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
@@ -46,22 +74,31 @@ class PlannerHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self) -> None:
         parsed = urlsplit(self.path)
+        if parsed.path == "/favicon.ico":
+            self.send_response(204)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if parsed.path == "/health":
             self._send_json(200, {
                 "ok": True,
                 "service": "party-planner-local-proxy",
-                "upstream": "https://mcp.lenta.com/mcp",
-                "listening": "127.0.0.1:8765",
+                "app_file": APP_FILE,
+                "upstream": UPSTREAM,
+                "listening": f"{HOST}:{PORT}",
             })
             return
         if parsed.path == "/":
-            if not (ROOT / APP_FILE).is_file():
-                self._send_json(500, {"ok": False, "error": f"Не найден файл {APP_FILE}"})
+            if not APP_FILE:
+                self._send_json(500, {
+                    "ok": False,
+                    "error": "Рядом с lenta_proxy.py не найден HTML-файл планировщика.",
+                    "hint": "Положи index.html или файл Планировщик_праздника_Пермь_vN.html в ту же папку.",
+                })
                 return
             self.path = "/" + quote(APP_FILE)
             return super().do_GET()
-        # Only serve the planner file and health endpoint; do not expose the directory.
-        if parsed.path == "/" + quote(APP_FILE):
+        if APP_FILE and parsed.path in ("/" + quote(APP_FILE), "/" + APP_FILE):
             return super().do_GET()
         self._send_json(404, {"ok": False, "error": "Not found"})
 
@@ -70,7 +107,6 @@ class PlannerHandler(SimpleHTTPRequestHandler):
         if parsed.path != "/api/lenta/mcp":
             self._send_json(404, {"ok": False, "error": "Unknown local API route"})
             return
-
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
@@ -84,9 +120,8 @@ class PlannerHandler(SimpleHTTPRequestHandler):
         headers = {
             "Content-Type": self.headers.get("Content-Type", "application/json"),
             "Accept": self.headers.get("Accept", "application/json, text/event-stream"),
-            "User-Agent": "PartyBudgetPlanner/4.0 (local browser proxy)",
+            "User-Agent": "PartyBudgetPlanner/5.0 (local browser proxy)",
         }
-        # Forward the standard MCP session/protocol headers without altering them.
         for name in ("mcp-session-id", "MCP-Protocol-Version", "Last-Event-ID"):
             value = self.headers.get(name)
             if value:
@@ -94,18 +129,16 @@ class PlannerHandler(SimpleHTTPRequestHandler):
 
         request = urllib.request.Request(UPSTREAM, data=body, headers=headers, method="POST")
         try:
-            with urllib.request.urlopen(request, timeout=30) as response:
+            with urllib.request.urlopen(request, timeout=40) as response:
                 response_body = response.read()
                 self.send_response(response.status)
                 self.send_header("Content-Type", response.headers.get("Content-Type", "application/json; charset=utf-8"))
                 self.send_header("Content-Length", str(len(response_body)))
                 self.send_header("Cache-Control", "no-store")
-                session_id = response.headers.get("mcp-session-id")
-                if session_id:
-                    self.send_header("mcp-session-id", session_id)
-                protocol_version = response.headers.get("MCP-Protocol-Version")
-                if protocol_version:
-                    self.send_header("MCP-Protocol-Version", protocol_version)
+                for name in ("mcp-session-id", "MCP-Protocol-Version"):
+                    value = response.headers.get(name)
+                    if value:
+                        self.send_header(name, value)
                 self.end_headers()
                 if response_body:
                     self.wfile.write(response_body)
@@ -115,9 +148,10 @@ class PlannerHandler(SimpleHTTPRequestHandler):
             self.send_header("Content-Type", exc.headers.get("Content-Type", "application/json; charset=utf-8"))
             self.send_header("Content-Length", str(len(response_body)))
             self.send_header("Cache-Control", "no-store")
-            session_id = exc.headers.get("mcp-session-id")
-            if session_id:
-                self.send_header("mcp-session-id", session_id)
+            for name in ("mcp-session-id", "MCP-Protocol-Version"):
+                value = exc.headers.get(name)
+                if value:
+                    self.send_header(name, value)
             self.end_headers()
             if response_body:
                 self.wfile.write(response_body)
@@ -127,11 +161,10 @@ class PlannerHandler(SimpleHTTPRequestHandler):
                 "ok": False,
                 "error": "Не удалось связаться с официальным MCP-сервером «Ленты».",
                 "detail": str(reason)[:400],
-                "hint": "Проверь подключение к интернету, доступность mcp.lenta.com и настройки прокси/антивируса.",
+                "hint": "Проверь интернет, доступность mcp.lenta.com и настройки прокси/антивируса.",
             })
 
     def do_OPTIONS(self) -> None:
-        # Kept for local diagnostics and possible browser preflight requests.
         self.send_response(204)
         self.send_header("Allow", "GET, POST, OPTIONS")
         self.send_header("Content-Length", "0")
@@ -139,26 +172,35 @@ class PlannerHandler(SimpleHTTPRequestHandler):
 
 
 def main() -> int:
-    if not (ROOT / APP_FILE).is_file():
-        print(f"ОШИБКА: рядом с lenta_proxy.py не найден {APP_FILE}", file=sys.stderr)
+    global APP_FILE
+    if sys.version_info < (3, 8):
+        print(f"Требуется Python 3.8 или новее. Обнаружен: {sys.version.split()[0]}", file=sys.stderr)
+        return 2
+
+    APP_FILE = find_app_file()
+    if not APP_FILE:
+        found = ", ".join(p.name for p in ROOT.glob("*.html")) or "HTML-файлов нет"
+        print("ОШИБКА: рядом с lenta_proxy.py не найден файл планировщика.", file=sys.stderr)
+        print("Положи index.html или Планировщик_праздника_Пермь_vN.html в эту папку.", file=sys.stderr)
+        print(f"Найденные HTML-файлы: {found}", file=sys.stderr)
         return 2
 
     try:
         server = ThreadingHTTPServer((HOST, PORT), PlannerHandler)
     except OSError as exc:
         print(f"Не удалось запустить локальный сервер на {HOST}:{PORT}: {exc}", file=sys.stderr)
-        print("Закрой другое приложение на этом порту или измени PORT в lenta_proxy.py.", file=sys.stderr)
+        print("Возможно, порт занят. Закрой другое приложение или задай PLANNER_PORT.", file=sys.stderr)
         return 3
 
     url = f"http://{HOST}:{PORT}/"
     print("Планировщик запущен.", flush=True)
+    print(f"HTML: {APP_FILE}", flush=True)
     print(f"Открой в браузере: {url}", flush=True)
     print("Для обновления цен оставь это окно открытым. Остановка: Ctrl+C.", flush=True)
     try:
         webbrowser.open_new_tab(url)
     except Exception:
         pass
-
     try:
         server.serve_forever()
     except KeyboardInterrupt:
