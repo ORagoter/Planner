@@ -1,48 +1,49 @@
-# Planner — v5.3 Winter Diagnostics
+# Планировщик праздника — v5.3 «Зимний минимализм»
 
-The current project files are in the repository root:
+Актуальная версия проекта находится в корне репозитория:
 
-- `index.html` — winter-themed planner with animated snowfall, always-visible MCP diagnostics, and hypermarket-first store selection.
-- `lenta_proxy.py` — local same-origin proxy for the official Lenta MCP endpoint.
-- `start_lenta_proxy.bat` — Windows launcher that calls the verified `python` command.
-- `README.md` — this guide.
-- `Планировщик_праздника_Пермь_v3.html` — preserved original version.
+- `index.html` — планировщик, зимнее оформление, падающий снег, постоянно видимая диагностика MCP и выбор гипермаркета в приоритете.
+- `lenta_proxy.py` — локальный прокси к официальному MCP-серверу «Ленты».
+- `start_lenta_proxy.bat` — запуск через команду `python`; файл BAT содержит только ASCII-символы, чтобы избежать ошибок кодировки в `cmd.exe`.
+- `README.md` — инструкция.
+- `Планировщик_праздника_Пермь_v3.html` — сохранённая исходная версия.
 
-## Windows launch
+## Запуск в Windows
 
-1. Download the repository (Code → Download ZIP) or download the files in the root.
-2. Keep `index.html`, `lenta_proxy.py`, and `start_lenta_proxy.bat` in the same folder.
-3. Confirm `python --version` works and reports Python 3.8 or newer.
-4. Run `start_lenta_proxy.bat`, or start manually in PowerShell with `python lenta_proxy.py`.
-5. Open `http://127.0.0.1:8765/`.
-6. The local health check is `http://127.0.0.1:8765/health`.
+1. Скачай репозиторий через **Code → Download ZIP** либо скачай актуальные файлы из корня ветки `main`.
+2. Распакуй проект в одну папку. `index.html`, `lenta_proxy.py` и `start_lenta_proxy.bat` должны лежать рядом.
+3. Убедись, что `python --version` показывает Python 3.8 или новее.
+4. Запусти `start_lenta_proxy.bat`. Альтернативно открой PowerShell в папке проекта и выполни `python lenta_proxy.py`.
+5. Открой `http://127.0.0.1:8765/`.
+6. Проверка локального сервера: `http://127.0.0.1:8765/health`.
 
-The BAT file is ASCII-only to avoid Windows console code-page parsing issues. It invokes `python` directly and leaves the console open after exit. The proxy binds to `127.0.0.1`, so it runs only on this PC and is not exposed to other devices on the Wi-Fi network.
+Окно консоли должно оставаться открытым. Для остановки нажми Ctrl+C. Прокси слушает только `127.0.0.1`: он работает на этом компьютере и не открывает порт для остальных устройств рабочего Wi-Fi.
 
-## Important: health check vs. MCP check
+## Проверка MCP и скачивание диагностики
 
-`/health` confirms only that the local Python server is running. It does not test the Internet connection to Lenta MCP, tool discovery, store selection, or product results.
+`/health` подтверждает только запуск локального Python-сервера. Этот адрес **не проверяет** доступность MCP-сервера «Ленты», список инструментов, выбор магазина или ответы каталога.
 
-Below the price-update area, the planner now shows a permanently visible **MCP diagnostics** panel. Click **Check MCP and download JSON**. It performs:
-- local proxy health check;
-- MCP initialize and tools/list;
-- store resolver call and hypermarket-first selection;
-- one product-search probe using the first active non-restricted basket item.
+Под блоком обновления цен теперь находится постоянно видимая панель **«Диагностика MCP и выбора магазина»**. Нажми **«Проверить MCP и скачать JSON»**. Проверка выполняет:
+- локальный health-check;
+- MCP initialize и tools/list;
+- запрос к resolver магазинов по адресу мероприятия;
+- выбор формата hyper в приоритете;
+- один пробный поиск первого активного товара из сметы.
 
-The check does not apply or change any price in the estimate. It downloads `lenta-mcp-diagnostics.json`. Attach that file to the conversation to diagnose a failed product parse. The diagnostic redacts the full delivery address.
+Смета и цены при этой проверке не изменяются. Файл `lenta-mcp-diagnostics.json` скачивается автоматически. В диагностике полный адрес доставки маскируется. Пришли этот JSON, если товары снова не распознаются.
 
-## Store choice for a large basket
+## Выбор магазина для большой корзины
 
-The resolver may return hubs for several formats. The planner now prefers a **hyper** hub for a large combined basket, choosing the closest one when more than one hyper hub is returned. A **super** hub is only a fallback if no hyper hub is returned. Other food hubs are a last fallback and are identified as such in diagnostics.
+Resolver может вернуть несколько форматов магазинов. Планировщик сначала выбирает **hyper** и, если таких хабов несколько, предпочитает ближайший среди них. **Super** используется только как запасной вариант, если гипермаркет не вернулся. Остальные пищевые хабы — последний резерв. Выбранный формат и идентификатор магазина отображаются в диагностике.
 
-The official Lenta Tech description explains that `storefront_resolve_store` returns the available format hubs for the agent to choose; the hyper format has the larger assortment, while super is designed for a smaller assortment and faster delivery. Selecting a hyper hub improves the chance that one store can assemble a large basket, but it does not guarantee every product is in stock. The planner still checks products against the selected store ID when the MCP search schema supports that parameter.
+Такой приоритет рассчитан на большую общую корзину. Он повышает вероятность собрать больше позиций в одном магазине, но не гарантирует наличие каждого товара. Поиск передаёт ID выбранного хаба, если это поддерживается схемой MCP-инструмента.
 
-## Price geography
+## География цен
 
-Prices are eligible for application only when the response confirms the selected store, the delivery address, or Perm as the city. Results explicitly tied to another city or with unknown geography remain blocked from being applied. Check the final price, loyalty-card discount, pack size, availability, delivery slot, and delivery fee in Lenta checkout.
+Для применения цены требуется подтверждение выбранного магазина, адреса доставки или города Пермь. Результаты, явно относящиеся к другому городу, а также предложения с неизвестной географией остаются справочными и не применяются к смете. Итоговую цену, скидку по карте, фасовку, наличие, слот и стоимость доставки нужно проверить в корзине магазина.
 
-## Notes
+## Важно
 
-- Do not open `index.html` with a double click if you need price refresh; use the local proxy.
-- The estimate is saved in browser localStorage. Use JSON export/import to move it between browsers.
-- GitHub Pages serves static HTML only and cannot run the Python proxy.
+- Не открывай `index.html` двойным щелчком, если нужно обновлять цены: используй локальный прокси.
+- GitHub Pages публикует только статический HTML и не запускает Python.
+- Смета сохраняется в localStorage браузера; для переноса используй экспорт/импорт JSON.
