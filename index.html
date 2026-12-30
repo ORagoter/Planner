@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Праздник — планировщик сметы v5.1 · Зимний минимализм и диагностика</title>
+<title>Праздник — планировщик сметы v5.2 · Зимний минимализм и локальная фильтрация</title>
 <style>
 :root{
   --bg:#f4f3ef;--surface:#fffefa;--ink:#243746;--muted:#75828a;--line:#e4e6e2;
@@ -768,7 +768,7 @@ const LENTA_ADDRESS="Россия, Пермь, ул. Космонавта Лео
 let mcpRequestId=0;
 let mcpSessionId=null;
 let mcpProtocolVersion=null;
-let mcpDiagnostics={startedAt:null,addressLabel:"г. Пермь, ул. Космонавта Леонова, 75а",protocolVersion:null,tools:[],initialize:null,resolve:null,selectedStore:null,firstProductSearch:null,transport:[]};
+let mcpDiagnostics={startedAt:null,addressLabel:"г. Пермь, ул. Космонавта Леонова, 75а",protocolVersion:null,tools:[],initialize:null,resolve:null,selectedStore:null,searchScope:null,firstProductSearch:null,transport:[]};
 function redactDiagnosticText(value){return String(value??"").replaceAll(LENTA_ADDRESS,"[адрес доставки]").replaceAll("ул. Космонавта Леонова, 75а","[адрес доставки]").slice(0,12000);}
 function parseMcpPayload(textValue){
   if(!textValue)return null;
@@ -814,7 +814,7 @@ async function mcpPost(payload,allowEmpty=false){
 }
 async function initializeLentaMcp(){
   const requestedProtocol="2025-03-26";
-  const initialized=await mcpPost({jsonrpc:"2.0",id:++mcpRequestId,method:"initialize",params:{protocolVersion:requestedProtocol,capabilities:{},clientInfo:{name:"holiday-budget-planner",version:"5.1.0"}}});
+  const initialized=await mcpPost({jsonrpc:"2.0",id:++mcpRequestId,method:"initialize",params:{protocolVersion:requestedProtocol,capabilities:{},clientInfo:{name:"holiday-budget-planner",version:"5.2.0"}}});
   const negotiated=initialized?.result?.protocolVersion;
   if(!negotiated)throw new Error("MCP-сервер не вернул согласованную protocolVersion в ответе initialize.");
   mcpProtocolVersion=negotiated;mcpDiagnostics.protocolVersion=negotiated;
@@ -921,6 +921,15 @@ function extractProductCandidates(result,item){
       const unit=String(x.price_unit??x.priceUnit??x.unit_label??x.unitLabel??x.unit??x.measure_unit??"").trim();
       const url=String(x.url??x.product_url??x.productUrl??x.link??x.href??"");
       const store=String(x.store_name??x.storeName??x.store??x.hub_name??x.hubName??"Лента");
+      const cityValue=String(x.city??x.city_name??x.cityName??x.locality??x.settlement??"").trim();
+      const regionValue=String(x.region??x.region_name??x.regionName??x.area??"").trim();
+      const addressValue=String(x.address??x.fullAddress??x.full_address??x.store_address??x.storeAddress??"").trim();
+      const location=[cityValue,regionValue,addressValue].filter(Boolean).join(", ");
+      const locationIsPerm=/пермь|пермский край/i.test(location);
+      const knownOtherCity=/москва|санкт[ -]?петербург|екатеринбург|казань|уфа|ижевск|челябинск|тюмень|самара|нижний новгород|новосибирск/i.test(location);
+      const cityIsOther=Boolean(cityValue)&&!(/пермь|пермский край/i.test(cityValue));
+      const regionIsOther=Boolean(regionValue)&&!(/пермь|пермский край|россия/i.test(regionValue));
+      const locationIsOther=cityIsOther||regionIsOther||knownOtherCity;
       const weight=parseWeight(x);let comparablePrice=null;let basis="";
       if(/price_per_kg|pricePerKg/i.test(p.key)&&item.unit==="кг"){comparablePrice=p.value;basis="цена за кг";}
       else if(/price_per_litre|pricePerLitre/i.test(p.key)&&item.unit==="л"){comparablePrice=p.value;basis="цена за литр";}
@@ -931,7 +940,7 @@ function extractProductCandidates(result,item){
       }
       if(comparablePrice===null&&weight&&((item.unit==="кг"&&weight.unit==="кг")||(item.unit==="л"&&weight.unit==="л"))){comparablePrice=p.value/weight.value;basis=`упаковка ${weight.value} ${weight.unit}`;}
       if(comparablePrice===null&&/за\s*(кг|килограмм)/i.test(unit)&&item.unit==="кг"){comparablePrice=p.value;basis=unit;}
-      const key=[name,p.value,url].join("|");if(!found.some(z=>z.key===key))found.push({key,name,rawPrice:p.value,price:comparablePrice??p.value,comparable:comparablePrice!==null,priceBasis:basis||`не удалось однозначно определить единицу (${unit||"не указана"})`,unit,store,url,source:"Официальный каталог «Ленты»",discount:String(x.discount??x.discount_percent??x.discountPercent??""),stock:String(x.stock??x.availability??x.available??""),weight:weight?`${weight.value} ${weight.unit}`:"",score:textMatchScore(item.name,name)});
+      const key=[name,p.value,url].join("|");if(!found.some(z=>z.key===key))found.push({key,name,rawPrice:p.value,price:comparablePrice??p.value,comparable:comparablePrice!==null,priceBasis:basis||`не удалось однозначно определить единицу (${unit||"не указана"})`,unit,store,location,locationIsPerm,locationIsOther,url,source:"Официальный каталог «Ленты»",discount:String(x.discount??x.discount_percent??x.discountPercent??""),stock:String(x.stock??x.availability??x.available??""),weight:weight?`${weight.value} ${weight.unit}`:"",score:textMatchScore(item.name,name)});
     }
     Object.values(x).forEach(walk);
   }
@@ -955,7 +964,12 @@ function textMatchScore(a,b){
 function setPriceUpdateStatus(text,kind=""){const el=document.getElementById("priceUpdateStatus");el.textContent=text;el.className="price-update-status"+(kind?` ${kind}`:"");}
 function renderPriceUpdatePanel(){
  const results=document.getElementById("priceUpdateResults");const rows=state.pendingPriceUpdates||[];
- results.innerHTML=rows.map((entry,idx)=>{const canApply=entry.comparable&&(entry.score||0)>=0.25&&entry.scopeVerified&&!entry.applied;const label=entry.applied?"Применено":!entry.scopeVerified?"Регион не подтверждён":!entry.comparable?"Нужна проверка единицы":entry.score<0.25?"Слабое совпадение":"Применить цену";return `<article class="price-candidate"><div><div class="price-candidate-name">${esc(entry.itemName)} → ${esc(entry.name)}</div><div class="price-candidate-meta">${esc(entry.store||"Лента")} · ${esc(entry.priceBasis||"")} · совпадение ${(Math.round((entry.score||0)*100))}% · ${entry.scopeVerified?"адрес/магазин передан в поиск":"адрес/магазин не подтверждён"} · ${esc(entry.source||"")}${entry.url?` · <a href="${esc(entry.url)}" target="_blank" rel="noopener">карточка товара ↗</a>`:""}</div><div class="price-candidate-meta">${entry.applied?`Обновлено: ${esc(entry.appliedAt||"")}`:`Цена в каталоге: ${priceFmt(entry.price)} ${entry.comparable?`за ${esc(entry.itemUnit||"ед.")}`:"(единица не подтверждена)"} · текущая в смете: ${priceFmt(entry.oldPrice)}`}</div></div><div class="price-candidate-actions"><div class="price-candidate-price">${priceFmt(entry.price)}</div><button class="btn ${canApply?"primary":""}" type="button" data-apply-price="${idx}" ${canApply?"":"disabled"}>${label}</button></div></article>`;}).join("");
+ results.innerHTML=rows.map((entry,idx)=>{
+   const canApply=entry.comparable&&(entry.score||0)>=0.25&&entry.scopeVerified&&!entry.applied;
+   const label=entry.applied?"Применено":entry.scopeLevel==="other_city"?"Не Пермь":!entry.scopeVerified?"Регион не подтверждён":!entry.comparable?"Нужна проверка единицы":entry.score<0.25?"Слабое совпадение":"Применить цену";
+   const scopeLabel=entry.scopeLevel==="nearest_store"?"ближайший магазин":entry.scopeLevel==="address"?"по адресу доставки":entry.scopeLevel==="perm_city"?"Пермь · без филиала":entry.scopeLevel==="other_city"?"другой город":"география не подтверждена";
+   return `<article class="price-candidate"><div><div class="price-candidate-name">${esc(entry.itemName)} → ${esc(entry.name)}</div><div class="price-candidate-meta">${esc(entry.store||"Лента")} · ${esc(scopeLabel)}${entry.location?` · ${esc(entry.location)}`:""} · ${esc(entry.priceBasis||"")} · совпадение ${(Math.round((entry.score||0)*100))}% · ${entry.scopeVerified?"можно применить после проверки единицы":"не применять к смете"} · ${esc(entry.source||"")}${entry.url?` · <a href="${esc(entry.url)}" target="_blank" rel="noopener">карточка товара ↗</a>`:""}</div><div class="price-candidate-meta">${entry.applied?`Обновлено: ${esc(entry.appliedAt||"")}`:`Цена в каталоге: ${priceFmt(entry.price)} ${entry.comparable?`за ${esc(entry.itemUnit||"ед.")}`:"(единица не подтверждена)"} · текущая в смете: ${priceFmt(entry.oldPrice)}`}</div></div><div class="price-candidate-actions"><div class="price-candidate-price">${priceFmt(entry.price)}</div><button class="btn ${canApply?"primary":""}" type="button" data-apply-price="${idx}" ${canApply?"":"disabled"}>${label}</button></div></article>`;
+ }).join("");
  results.querySelectorAll("[data-apply-price]").forEach(btn=>btn.addEventListener("click",()=>applyPriceCandidate(Number(btn.dataset.applyPrice))));
  const history=state.priceHistory||[];document.getElementById("priceHistoryCount").textContent=String(history.length);
  document.getElementById("priceHistoryList").innerHTML=history.length?history.slice(0,40).map(h=>`<div class="price-history-row"><div class="price-history-date">${esc(h.at||"")}</div><div><strong>${esc(h.itemName||"")}</strong><div class="price-history-store">${esc(h.store||"")} · ${esc(h.source||"")}</div></div><div class="price-history-change">${priceFmt(h.oldPrice)} → ${priceFmt(h.newPrice)}</div></div>`).join(""):`<div class="catalog-empty">Пока нет применённых обновлений. Найденные цены появятся здесь после подтверждения.</div>`;
@@ -964,7 +978,8 @@ function applyPriceCandidate(index){
  const entry=state.pendingPriceUpdates?.[index];if(!entry||!entry.comparable||!entry.scopeVerified||(entry.score||0)<0.25||entry.applied)return;
  const it=getItem(entry.itemId);if(!it)return;
  const oldPrice=itemPrice(it);const now=new Date().toLocaleString("ru-RU");
- state.prices[it.id]=entry.price;state.selectedOffers[it.id]={store:entry.store||"Лента",name:entry.name,price:entry.price,url:entry.url||"",source:"Официальный MCP-каталог «Ленты» · "+entry.priceBasis,note:"Найдено по адресу доставки в запросе; наличие и итоговую стоимость проверить в корзине.",priceStatus:"mcp_checked"};it.priceStatus="mcp_checked";
+ const scopeNote=entry.scopeLevel==="nearest_store"?"Цена получена с привязкой к ближайшему выбранному магазину; наличие в доставке перепроверить в корзине.":entry.scopeLevel==="perm_city"?"Источник явно указывает Пермь, но конкретный филиал не подтверждён; наличие и цену перепроверить в корзине.":"Поиск выполнен с адресной привязкой; наличие и итоговую стоимость перепроверить в корзине.";
+ state.prices[it.id]=entry.price;state.selectedOffers[it.id]={store:entry.store||"Лента",name:entry.name,price:entry.price,url:entry.url||"",source:"Официальный MCP-каталог «Ленты» · "+entry.priceBasis,note:scopeNote,priceStatus:"mcp_checked"};it.priceStatus="mcp_checked";
  state.priceMeta=state.priceMeta||{};state.priceMeta[it.id]={checkedAt:now,source:"Официальный MCP-каталог «Ленты»",store:entry.store||"Лента",url:entry.url||"",address:LENTA_ADDRESS};
  entry.applied=true;entry.appliedAt=now;entry.oldPrice=oldPrice;
  state.priceHistory=state.priceHistory||[];state.priceHistory.unshift({at:now,itemId:it.id,itemName:it.name,store:entry.store||"Лента",oldPrice,newPrice:entry.price,source:"Официальный MCP-каталог «Ленты»",url:entry.url||""});state.priceHistory=state.priceHistory.slice(0,100);
@@ -974,7 +989,7 @@ function applyPriceCandidate(index){
 async function refreshPrices(){
  const btn=document.getElementById("refreshPricesBtn");const progress=document.getElementById("priceUpdateProgress");const fill=document.getElementById("priceUpdateProgressFill");
  mcpSessionId=null;mcpProtocolVersion=null;mcpRequestId=0;
- mcpDiagnostics={startedAt:new Date().toISOString(),addressLabel:"Пермь (точный адрес скрыт)",protocolVersion:null,tools:[],initialize:null,toolListTransport:null,resolve:null,selectedStore:null,firstProductSearch:null,transport:[]};
+ mcpDiagnostics={startedAt:new Date().toISOString(),addressLabel:"Пермь (точный адрес скрыт)",protocolVersion:null,tools:[],initialize:null,toolListTransport:null,resolve:null,selectedStore:null,searchScope:null,firstProductSearch:null,transport:[]};
  const targets=state.items.filter(it=>itemQty(it)>0&&!/(алкогол|водк|виск|пив|вин|сидр|коньяк)/i.test((it.category||"")+" "+(it.name||"")));
  if(!targets.length){setPriceUpdateStatus("В корзине нет позиций с количеством больше нуля. Перед проверкой установи нужные количества.");return;}
  btn.disabled=true;btn.textContent="Проверяю…";progress.hidden=false;fill.style.width="0%";document.getElementById("priceUpdateResults").innerHTML="";
@@ -982,8 +997,7 @@ async function refreshPrices(){
    setPriceUpdateStatus("Проверяю локальный прокси и подключаюсь к официальному каталогу «Ленты»…");
    const healthResponse=await fetch(LENTA_HEALTH_URL,{cache:"no-store"});
    if(!healthResponse.ok)throw new Error("Локальный прокси не отвечает. Запусти start_lenta_proxy.bat и открой приложение из открывшейся вкладки.");
-   const health=await healthResponse.json();
-   if(!health?.ok)throw new Error("Локальный прокси запущен некорректно. Проверь README_запуск.txt.");
+   const health=await healthResponse.json();   if(!health?.ok)throw new Error("Локальный прокси запущен некорректно. Проверь README_запуск.txt.");
    const tools=await initializeLentaMcp();
    const resolveTool=findMcpTool(tools,[/storefront_resolve_store/i,/resolve_store/i]);
    const searchTool=findMcpTool(tools,[/storefront_products_search/i,/products_search/i,/product_search/i]);
@@ -996,18 +1010,24 @@ async function refreshPrices(){
        if(choice.store){const s=choice.store;storeDescription=[s.name,s.address,s.distanceMeters!==null&&Number.isFinite(s.distanceMeters)?`${Math.round(s.distanceMeters)} м`:"расстояние не передано"].filter(Boolean).join(" · ");}
      }catch(err){mcpDiagnostics.resolveError=String(err?.message||err);console.warn("Не удалось определить магазин по адресу",err);}
    }else mcpDiagnostics.resolveError="В MCP не найден storefront_resolve_store; поиск может использовать стандартный магазин сервиса.";
-   const searchProps=Object.keys(searchTool?.inputSchema?.properties||{});
-   const searchAcceptsAddress=searchProps.some(k=>/address|delivery.?address|postal.?address/i.test(k));   const scopeVerified=Boolean(storeId!==null||searchAcceptsAddress);
-   if(!storeDescription&&searchAcceptsAddress)storeDescription="адрес доставки передаётся непосредственно в поиск; отдельный ID магазина не возвращён";
+   const scopeProbeArgs=schemaArgs(searchTool,{query:"[проверка области поиска]",address:LENTA_ADDRESS,storeId});
+   const addressWasSent=Object.entries(scopeProbeArgs).some(([k,v])=>/address|delivery.?address|postal.?address/i.test(k)&&v===LENTA_ADDRESS);
+   const storeIdWasSent=Object.entries(scopeProbeArgs).some(([k,v])=>/store|hub|shop|location.?id/i.test(k)&&storeId!==null&&String(v)===String(storeId));
+   mcpDiagnostics.searchScope={addressParameterSent:addressWasSent,storeIdParameterSent:storeIdWasSent,selectedStoreId:storeId,policy:"nearest store > explicit Perm city > unverified/other city blocked"};
+   if(!storeDescription&&addressWasSent)storeDescription="адрес доставки передаётся непосредственно в поиск; отдельный ID магазина не возвращён";
    state.pendingPriceUpdates=[];let completed=0;let foundCount=0;
    for(const it of targets){
      setPriceUpdateStatus(`Проверяю ${completed+1} из ${targets.length}: ${it.name}. Найденные варианты будут показаны ниже; текущий выбор не изменится автоматически.`);
      const result=await callMcpTool(searchTool,{query:it.name,address:LENTA_ADDRESS,storeId});
      const offers=collectRoots(result).flatMap(root=>extractProductCandidates(root,it)).sort((a,b)=>b.score-a.score).slice(0,2);
-     if(offers.length){for(const offer of offers){state.pendingPriceUpdates.push({itemId:it.id,itemName:it.name,itemUnit:it.unit,...offer,scopeVerified,storeId,oldPrice:itemPrice(it),applied:false});foundCount++;}}
+     if(offers.length){for(const offer of offers){
+       const scopeLevel=offer.locationIsOther?"other_city":storeIdWasSent?"nearest_store":addressWasSent?"address":offer.locationIsPerm?"perm_city":"unconfirmed";
+       const candidateScopeVerified=["nearest_store","address","perm_city"].includes(scopeLevel);
+       state.pendingPriceUpdates.push({itemId:it.id,itemName:it.name,itemUnit:it.unit,...offer,scopeVerified:candidateScopeVerified,scopeLevel,storeId,oldPrice:itemPrice(it),applied:false});foundCount++;
+     }}
      completed++;fill.style.width=`${Math.round(completed/targets.length*100)}%`;renderPriceUpdatePanel();save();
    }
-   if(foundCount){setPriceUpdateStatus(`Проверка завершена: найдено ${foundCount} вариантов для ${targets.length} активных позиций.${storeDescription?` Источник: ${storeDescription}.`:" Источник магазина не отображён."}${scopeVerified?" Адресная привязка получена от схемы запроса/ID магазина.":" Внимание: адрес/магазин не подтверждён, применение таких цен заблокировано."} Цены не заменены автоматически — нажми «Применить» только у подходящих товаров.`,"success");}
+   if(foundCount){const locallyScoped=state.pendingPriceUpdates.filter(x=>x.scopeVerified).length;setPriceUpdateStatus(`Проверка завершена: найдено ${foundCount} вариантов для ${targets.length} активных позиций; ${locallyScoped} имеют допустимую привязку к ближайшему магазину, адресу или Перми. ${storeDescription?`Источник: ${storeDescription}.`:"Магазин не отображён."} Предложения из других городов и без географической привязки заблокированы. Цены не заменены автоматически — нажми «Применить» только у подходящих товаров.`,"success");}
    else setPriceUpdateStatus(`Транспорт MCP отработал для ${targets.length} активных позиций, но приложение не извлекло из ответа карточки с ценами. Это не обновление цен: смета не изменена.${storeDescription?` Разрешённый магазин: ${storeDescription}.`:" Магазин/его ID не удалось подтвердить."} Скачай диагностику ниже — в ней есть список tools, их схемы и первый необработанный ответ каталога.`,"error");
    renderMcpDiagnostics();renderPriceUpdatePanel();save();
  }catch(err){
@@ -1068,7 +1088,7 @@ document.getElementById("exportXlsx").addEventListener("click",exportXlsx);
 
 document.getElementById("resetBtn").addEventListener("click",()=>{if(!confirm("Вернуть исходную смету и убрать все изменения?"))return;state={config:clone(DEFAULT_DATA.config),items:clone(DEFAULT_DATA.items),qty:Object.fromEntries(DEFAULT_DATA.items.map(x=>[x.id,x.q26])),prices:Object.fromEntries(DEFAULT_DATA.items.map(x=>[x.id,x.price])),selectedOffers:{},bought:{},buyer:{},actualTotals:{},actualOverrides:{},priceHistory:[],priceMeta:{},pendingPriceUpdates:[]};renderCategories();updateSummary();renderPriceUpdatePanel();save();});
 function download(filename,content,type){const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-function renderMcpDiagnostics(){const preview=document.getElementById("mcpDiagnosticPreview");if(!preview)return;const compact={startedAt:mcpDiagnostics.startedAt,address:mcpDiagnostics.addressLabel,protocolVersion:mcpDiagnostics.protocolVersion,tools:(mcpDiagnostics.tools||[]).map(t=>({name:t.name,inputSchema:t.inputSchema})),selectedStore:mcpDiagnostics.selectedStore,resolveError:mcpDiagnostics.resolveError,initialize:mcpDiagnostics.initialize,toolListTransport:mcpDiagnostics.toolListTransport,resolve:mcpDiagnostics.resolve,firstProductSearch:mcpDiagnostics.firstProductSearch,transport:mcpDiagnostics.transport};preview.textContent=JSON.stringify(compact,null,2).slice(0,12000);}
+function renderMcpDiagnostics(){const preview=document.getElementById("mcpDiagnosticPreview");if(!preview)return;const compact={startedAt:mcpDiagnostics.startedAt,address:mcpDiagnostics.addressLabel,protocolVersion:mcpDiagnostics.protocolVersion,tools:(mcpDiagnostics.tools||[]).map(t=>({name:t.name,inputSchema:t.inputSchema})),selectedStore:mcpDiagnostics.selectedStore,searchScope:mcpDiagnostics.searchScope,resolveError:mcpDiagnostics.resolveError,initialize:mcpDiagnostics.initialize,toolListTransport:mcpDiagnostics.toolListTransport,resolve:mcpDiagnostics.resolve,firstProductSearch:mcpDiagnostics.firstProductSearch,transport:mcpDiagnostics.transport};preview.textContent=JSON.stringify(compact,null,2).slice(0,12000);}
 document.getElementById("downloadMcpDiagnostics")?.addEventListener("click",()=>{renderMcpDiagnostics();download("lenta-mcp-diagnostics.json",JSON.stringify(mcpDiagnostics,null,2),"application/json;charset=utf-8");});
 document.getElementById("exportJson").addEventListener("click",()=>download("smeta-prazdnik-perm.json",JSON.stringify(state,null,2),"application/json"));
  document.getElementById("exportCsv").addEventListener("click",()=>{const header=["Категория","Позиция","Количество","Единица","Цена за единицу","Плановая сумма","Магазин/вариант","Ссылка на источник","Куплено","Кто купил","Фактически потрачено","Последняя проверка цены","Статус цены","Пояснение","Источник цены"];const lines=[header,...state.items.map(it=>[it.category,it.name,itemQty(it),it.unit,itemPrice(it),itemTotal(it),state.selectedOffers[it.id]?.store||"",state.selectedOffers[it.id]?.url||it.url||"",state.bought[it.id]?"Да":"Нет",state.bought[it.id]?(state.buyer?.[it.id]||""):"",state.bought[it.id]?(state.actualTotals[it.id]||0):"",state.priceMeta?.[it.id]?.checkedAt||"",it.priceStatus||state.selectedOffers[it.id]?.priceStatus||"не указан",it.note||"",state.selectedOffers[it.id]?.source||it.source||""])];const csv=lines.map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(";")).join("\r\n");download("smeta-prazdnik-perm.csv","\ufeff"+csv,"text/csv;charset=utf-8");});
