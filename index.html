@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Праздник — планировщик сметы v5.2 · Зимний минимализм и локальная фильтрация</title>
+<title>Праздник — планировщик сметы v5.3 · Зимний минимализм и локальная фильтрация</title>
 <style>
 :root{
   --bg:#f4f3ef;--surface:#fffefa;--ink:#243746;--muted:#75828a;--line:#e4e6e2;
@@ -326,7 +326,17 @@ input[type=range]{accent-color:#74c6ff}
 :focus-visible{outline:2px solid #82ceff;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){#snowCanvas{display:none}*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
-.mcp-diagnostic-preview{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;background:#08182a;color:#c7e2f8;border:1px solid #2b4862;border-radius:10px;padding:12px;font:10px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace}
+.mcp-diagnostic-panel{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:14px;background:rgba(95,135,170,.07)}
+.mcp-diagnostic-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.mcp-diagnostic-copy{flex:1;min-width:220px}
+.mcp-diagnostic-copy strong{font-size:13px}
+.mcp-diagnostic-copy .price-update-foot{margin:5px 0 0}
+.mcp-diagnostic-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mcp-diagnostic-status{margin:10px 0;font-size:12px;line-height:1.5;color:var(--muted)}
+.mcp-diagnostic-status.error{color:#b54747;font-weight:700}
+.mcp-diagnostic-status.success{color:#16765f;font-weight:700}
+.mcp-diagnostic-preview{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;background:#08182a;color:#c7e2f8;border:1px solid #2b4862;border-radius:10px;padding:12px;font:10px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace}
+@media(max-width:640px){.mcp-diagnostic-actions{width:100%}.mcp-diagnostic-actions .btn{flex:1}}
 </style>
 </head>
 <body>
@@ -393,12 +403,17 @@ input[type=range]{accent-color:#74c6ff}
   <div id="priceQualityNotice" class="price-quality-notice" hidden></div>
   <div id="priceUpdateProgress" class="price-update-progress" hidden><div id="priceUpdateProgressFill"></div></div>
   <div id="priceUpdateResults" class="price-update-results"></div>
-  <details class="price-history-details" id="mcpDiagnosticDetails">
-    <summary>Диагностика подключения к каталогу</summary>
-    <p class="price-update-foot">Если сервер отвечает, но карточки не отображаются, скачай диагностику и передай её разработчику. Полный адрес доставки в файл не включается.</p>
-    <div class="manual-product-actions"><button class="btn" id="downloadMcpDiagnostics" type="button">Скачать диагностику JSON</button></div>
-    <pre id="mcpDiagnosticPreview" class="mcp-diagnostic-preview">После проверки здесь появятся сведения о доступных инструментах и первом ответе каталога.</pre>
-  </details>
+  <section class="mcp-diagnostic-panel" id="mcpDiagnosticPanel" aria-label="Диагностика MCP">
+    <div class="mcp-diagnostic-head">
+      <div class="mcp-diagnostic-copy"><strong>Диагностика MCP и выбора магазина</strong><p class="price-update-foot">Проверяет не только локальный /health, но и официальный MCP: список инструментов, выбор гипермаркета и один пробный поиск. Смету и цены не меняет.</p></div>
+      <div class="mcp-diagnostic-actions">
+        <button class="btn primary" id="runMcpDiagnostics" type="button">Проверить MCP и скачать JSON</button>
+        <button class="btn" id="downloadMcpDiagnostics" type="button">Скачать последний JSON</button>
+      </div>
+    </div>
+    <div id="mcpDiagnosticStatus" class="mcp-diagnostic-status" aria-live="polite">Пока не проверено. Адрес /health подтверждает только работу локального прокси, а не доступность каталога «Ленты».</div>
+    <pre id="mcpDiagnosticPreview" class="mcp-diagnostic-preview">После проверки здесь появятся список MCP-инструментов, найденный формат магазина и необработанный ответ одного пробного поиска.</pre>
+  </section>
   <details class="price-history-details" id="priceHistoryDetails"><summary>История применённых обновлений <span id="priceHistoryCount">0</span></summary><div id="priceHistoryList"></div></details>
   <p class="price-update-foot">Обновление выполняется через локальный прокси, который запускается на этом компьютере и пересылает запросы официальному MCP-серверу «Ленты». Цены других магазинов автоматически не проверяются. Даже ответ каталога не гарантирует остаток, карточную скидку или окончательную стоимость доставки по выбранному адресу — проверь их в корзине магазина.</p>
 </section>
@@ -814,7 +829,7 @@ async function mcpPost(payload,allowEmpty=false){
 }
 async function initializeLentaMcp(){
   const requestedProtocol="2025-03-26";
-  const initialized=await mcpPost({jsonrpc:"2.0",id:++mcpRequestId,method:"initialize",params:{protocolVersion:requestedProtocol,capabilities:{},clientInfo:{name:"holiday-budget-planner",version:"5.2.0"}}});
+  const initialized=await mcpPost({jsonrpc:"2.0",id:++mcpRequestId,method:"initialize",params:{protocolVersion:requestedProtocol,capabilities:{},clientInfo:{name:"holiday-budget-planner",version:"5.3.0"}}});
   const negotiated=initialized?.result?.protocolVersion;
   if(!negotiated)throw new Error("MCP-сервер не вернул согласованную protocolVersion в ответе initialize.");
   mcpProtocolVersion=negotiated;mcpDiagnostics.protocolVersion=negotiated;
@@ -891,15 +906,26 @@ function findStoreCandidates(root){
   walk(root);const unique=[];for(const x of candidates){if(!unique.some(y=>String(y.id)===String(x.id)))unique.push(x);}
   return unique;
 }
-function chooseNearestStore(roots){
+function chooseBasketStore(roots){
   const all=roots.flatMap(root=>findStoreCandidates(root));
   const eligible=all.filter(s=>!/zoo|pet|animal|alco|alcohol/i.test(s.format+" "+s.name));
-  if(!eligible.length)return {storeId:null,store:null,candidates:all};
-  const withDistance=eligible.filter(s=>Number.isFinite(s.distanceMeters));
-  let selected=null;
-  if(withDistance.length)selected=withDistance.sort((a,b)=>a.distanceMeters-b.distanceMeters)[0];
-  else selected=eligible.find(s=>/hyper|гипер/i.test(s.format+" "+s.name))||eligible.find(s=>/super|супер/i.test(s.format+" "+s.name))||eligible[0];
-  return {storeId:selected.id,store:{name:selected.name,format:selected.format,address:selected.address,distanceMeters:selected.distanceMeters},candidates:all.map(({raw,...s})=>s)};
+  if(!eligible.length)return {storeId:null,store:null,strategy:"none",reason:"Не найдено подходящих пищевых магазинов.",candidates:all.map(({raw,...s})=>s)};
+  const nearest=candidates=>{
+    const withDistance=candidates.filter(s=>Number.isFinite(s.distanceMeters));
+    return withDistance.length?withDistance.sort((a,b)=>a.distanceMeters-b.distanceMeters)[0]:candidates[0];
+  };
+  const hyper=eligible.filter(s=>/hyper|гипер|гипермаркет/i.test(s.format+" "+s.name));
+  const superStores=eligible.filter(s=>/super|супер/i.test(s.format+" "+s.name));
+  let selected=null,strategy="fallback";
+  if(hyper.length){selected=nearest(hyper);strategy="hyper";} 
+  else if(superStores.length){selected=nearest(superStores);strategy="super_fallback";}
+  else {selected=nearest(eligible);strategy="other_food_store_fallback";}
+  const reason=strategy==="hyper"
+    ?"Выбран формат hyper в приоритете для большой общей корзины; расстояние используется только для выбора между гипермаркетами."
+    :strategy==="super_fallback"
+      ?"Гипермаркет не вернулся из resolver; выбран super как резервный формат."
+      :"Формат hyper/super не распознан; выбран ближайший доступный пищевой хаб. Проверь выбор по диагностике.";
+  return {storeId:selected.id,store:{name:selected.name,format:selected.format,address:selected.address,distanceMeters:selected.distanceMeters},strategy,reason,candidates:all.map(({raw,...s})=>s)};
 }
 function numFrom(v){if(typeof v==="number"&&Number.isFinite(v))return v;if(typeof v==="string"){const m=v.replace(/\s/g,"").replace(",",".").match(/-?\d+(?:\.\d+)?/);if(m)return Number(m[0]);}if(v&&typeof v==="object"){for(const k of ["amount","value","current","price"])if(v[k]!==undefined){const n=numFrom(v[k]);if(n!==null)return n;}}return null;}
 function firstValue(obj,keys){
@@ -967,7 +993,7 @@ function renderPriceUpdatePanel(){
  results.innerHTML=rows.map((entry,idx)=>{
    const canApply=entry.comparable&&(entry.score||0)>=0.25&&entry.scopeVerified&&!entry.applied;
    const label=entry.applied?"Применено":entry.scopeLevel==="other_city"?"Не Пермь":!entry.scopeVerified?"Регион не подтверждён":!entry.comparable?"Нужна проверка единицы":entry.score<0.25?"Слабое совпадение":"Применить цену";
-   const scopeLabel=entry.scopeLevel==="nearest_store"?"ближайший магазин":entry.scopeLevel==="address"?"по адресу доставки":entry.scopeLevel==="perm_city"?"Пермь · без филиала":entry.scopeLevel==="other_city"?"другой город":"география не подтверждена";
+   const scopeLabel=entry.scopeLevel==="hyper_store"?"гипермаркет Ленты":entry.scopeLevel==="selected_store"?"выбранный магазин":entry.scopeLevel==="nearest_store"?"ближайший магазин":entry.scopeLevel==="address"?"по адресу доставки":entry.scopeLevel==="perm_city"?"Пермь · без филиала":entry.scopeLevel==="other_city"?"другой город":"география не подтверждена";
    return `<article class="price-candidate"><div><div class="price-candidate-name">${esc(entry.itemName)} → ${esc(entry.name)}</div><div class="price-candidate-meta">${esc(entry.store||"Лента")} · ${esc(scopeLabel)}${entry.location?` · ${esc(entry.location)}`:""} · ${esc(entry.priceBasis||"")} · совпадение ${(Math.round((entry.score||0)*100))}% · ${entry.scopeVerified?"можно применить после проверки единицы":"не применять к смете"} · ${esc(entry.source||"")}${entry.url?` · <a href="${esc(entry.url)}" target="_blank" rel="noopener">карточка товара ↗</a>`:""}</div><div class="price-candidate-meta">${entry.applied?`Обновлено: ${esc(entry.appliedAt||"")}`:`Цена в каталоге: ${priceFmt(entry.price)} ${entry.comparable?`за ${esc(entry.itemUnit||"ед.")}`:"(единица не подтверждена)"} · текущая в смете: ${priceFmt(entry.oldPrice)}`}</div></div><div class="price-candidate-actions"><div class="price-candidate-price">${priceFmt(entry.price)}</div><button class="btn ${canApply?"primary":""}" type="button" data-apply-price="${idx}" ${canApply?"":"disabled"}>${label}</button></div></article>`;
  }).join("");
  results.querySelectorAll("[data-apply-price]").forEach(btn=>btn.addEventListener("click",()=>applyPriceCandidate(Number(btn.dataset.applyPrice))));
@@ -978,7 +1004,7 @@ function applyPriceCandidate(index){
  const entry=state.pendingPriceUpdates?.[index];if(!entry||!entry.comparable||!entry.scopeVerified||(entry.score||0)<0.25||entry.applied)return;
  const it=getItem(entry.itemId);if(!it)return;
  const oldPrice=itemPrice(it);const now=new Date().toLocaleString("ru-RU");
- const scopeNote=entry.scopeLevel==="nearest_store"?"Цена получена с привязкой к ближайшему выбранному магазину; наличие в доставке перепроверить в корзине.":entry.scopeLevel==="perm_city"?"Источник явно указывает Пермь, но конкретный филиал не подтверждён; наличие и цену перепроверить в корзине.":"Поиск выполнен с адресной привязкой; наличие и итоговую стоимость перепроверить в корзине.";
+ const scopeNote=entry.scopeLevel==="hyper_store"?"Цена найдена в выбранном гипермаркете «Ленты» для большой корзины; наличие всех позиций и цену доставки перепроверить в корзине.":entry.scopeLevel==="selected_store"?"Цена найдена в выбранном пищевом магазине; наличие и итог доставки перепроверить в корзине.":entry.scopeLevel==="nearest_store"?"Цена получена с привязкой к ближайшему выбранному магазину; наличие в доставке перепроверить в корзине.":entry.scopeLevel==="perm_city"?"Источник явно указывает Пермь, но конкретный филиал не подтверждён; наличие и цену перепроверить в корзине.":"Поиск выполнен с адресной привязкой; наличие и итоговую стоимость перепроверить в корзине.";
  state.prices[it.id]=entry.price;state.selectedOffers[it.id]={store:entry.store||"Лента",name:entry.name,price:entry.price,url:entry.url||"",source:"Официальный MCP-каталог «Ленты» · "+entry.priceBasis,note:scopeNote,priceStatus:"mcp_checked"};it.priceStatus="mcp_checked";
  state.priceMeta=state.priceMeta||{};state.priceMeta[it.id]={checkedAt:now,source:"Официальный MCP-каталог «Ленты»",store:entry.store||"Лента",url:entry.url||"",address:LENTA_ADDRESS};
  entry.applied=true;entry.appliedAt=now;entry.oldPrice=oldPrice;
@@ -989,7 +1015,7 @@ function applyPriceCandidate(index){
 async function refreshPrices(){
  const btn=document.getElementById("refreshPricesBtn");const progress=document.getElementById("priceUpdateProgress");const fill=document.getElementById("priceUpdateProgressFill");
  mcpSessionId=null;mcpProtocolVersion=null;mcpRequestId=0;
- mcpDiagnostics={startedAt:new Date().toISOString(),addressLabel:"Пермь (точный адрес скрыт)",protocolVersion:null,tools:[],initialize:null,toolListTransport:null,resolve:null,selectedStore:null,searchScope:null,firstProductSearch:null,transport:[]};
+ mcpDiagnostics={startedAt:new Date().toISOString(),addressLabel:"Пермь (точный адрес скрыт)",protocolVersion:null,health:null,tools:[],initialize:null,toolListTransport:null,resolve:null,selectedStore:null,searchScope:null,firstProductSearch:null,productSearchProbe:null,resolveError:null,diagnosticError:null,transport:[]};
  const targets=state.items.filter(it=>itemQty(it)>0&&!/(алкогол|водк|виск|пив|вин|сидр|коньяк)/i.test((it.category||"")+" "+(it.name||"")));
  if(!targets.length){setPriceUpdateStatus("В корзине нет позиций с количеством больше нуля. Перед проверкой установи нужные количества.");return;}
  btn.disabled=true;btn.textContent="Проверяю…";progress.hidden=false;fill.style.width="0%";document.getElementById("priceUpdateResults").innerHTML="";
@@ -1006,14 +1032,14 @@ async function refreshPrices(){
    if(resolveTool){
      try{
        const resolved=await callMcpTool(resolveTool,{address:LENTA_ADDRESS});
-       const choice=chooseNearestStore(collectRoots(resolved));storeId=choice.storeId;mcpDiagnostics.selectedStore=choice;
-       if(choice.store){const s=choice.store;storeDescription=[s.name,s.address,s.distanceMeters!==null&&Number.isFinite(s.distanceMeters)?`${Math.round(s.distanceMeters)} м`:"расстояние не передано"].filter(Boolean).join(" · ");}
+       const choice=chooseBasketStore(collectRoots(resolved));storeId=choice.storeId;mcpDiagnostics.selectedStore=choice;
+       if(choice.store){const s=choice.store;storeDescription=[s.name,s.format,s.address,s.distanceMeters!==null&&Number.isFinite(s.distanceMeters)?`${Math.round(s.distanceMeters)} м`:"расстояние не передано",choice.strategy==="hyper"?"приоритет гипермаркета":choice.strategy==="super_fallback"?"резервный формат super":"резервный пищевой формат"].filter(Boolean).join(" · ");}
      }catch(err){mcpDiagnostics.resolveError=String(err?.message||err);console.warn("Не удалось определить магазин по адресу",err);}
    }else mcpDiagnostics.resolveError="В MCP не найден storefront_resolve_store; поиск может использовать стандартный магазин сервиса.";
    const scopeProbeArgs=schemaArgs(searchTool,{query:"[проверка области поиска]",address:LENTA_ADDRESS,storeId});
    const addressWasSent=Object.entries(scopeProbeArgs).some(([k,v])=>/address|delivery.?address|postal.?address/i.test(k)&&v===LENTA_ADDRESS);
    const storeIdWasSent=Object.entries(scopeProbeArgs).some(([k,v])=>/store|hub|shop|location.?id/i.test(k)&&storeId!==null&&String(v)===String(storeId));
-   mcpDiagnostics.searchScope={addressParameterSent:addressWasSent,storeIdParameterSent:storeIdWasSent,selectedStoreId:storeId,policy:"nearest store > explicit Perm city > unverified/other city blocked"};
+   mcpDiagnostics.searchScope={addressParameterSent:addressWasSent,storeIdParameterSent:storeIdWasSent,selectedStoreId:storeId,policy:"hyper store first for bulk basket > super fallback > other food hub fallback > explicit Perm city > other/unknown city blocked"};
    if(!storeDescription&&addressWasSent)storeDescription="адрес доставки передаётся непосредственно в поиск; отдельный ID магазина не возвращён";
    state.pendingPriceUpdates=[];let completed=0;let foundCount=0;
    for(const it of targets){
@@ -1021,14 +1047,14 @@ async function refreshPrices(){
      const result=await callMcpTool(searchTool,{query:it.name,address:LENTA_ADDRESS,storeId});
      const offers=collectRoots(result).flatMap(root=>extractProductCandidates(root,it)).sort((a,b)=>b.score-a.score).slice(0,2);
      if(offers.length){for(const offer of offers){
-       const scopeLevel=offer.locationIsOther?"other_city":storeIdWasSent?"nearest_store":addressWasSent?"address":offer.locationIsPerm?"perm_city":"unconfirmed";
-       const candidateScopeVerified=["nearest_store","address","perm_city"].includes(scopeLevel);
+       const scopeLevel=offer.locationIsOther?"other_city":storeIdWasSent?(mcpDiagnostics.selectedStore?.strategy==="hyper"?"hyper_store":"selected_store"):addressWasSent?"address":offer.locationIsPerm?"perm_city":"unconfirmed";
+       const candidateScopeVerified=["hyper_store","selected_store","nearest_store","address","perm_city"].includes(scopeLevel);
        state.pendingPriceUpdates.push({itemId:it.id,itemName:it.name,itemUnit:it.unit,...offer,scopeVerified:candidateScopeVerified,scopeLevel,storeId,oldPrice:itemPrice(it),applied:false});foundCount++;
      }}
      completed++;fill.style.width=`${Math.round(completed/targets.length*100)}%`;renderPriceUpdatePanel();save();
    }
    if(foundCount){const locallyScoped=state.pendingPriceUpdates.filter(x=>x.scopeVerified).length;setPriceUpdateStatus(`Проверка завершена: найдено ${foundCount} вариантов для ${targets.length} активных позиций; ${locallyScoped} имеют допустимую привязку к ближайшему магазину, адресу или Перми. ${storeDescription?`Источник: ${storeDescription}.`:"Магазин не отображён."} Предложения из других городов и без географической привязки заблокированы. Цены не заменены автоматически — нажми «Применить» только у подходящих товаров.`,"success");}
-   else setPriceUpdateStatus(`Транспорт MCP отработал для ${targets.length} активных позиций, но приложение не извлекло из ответа карточки с ценами. Это не обновление цен: смета не изменена.${storeDescription?` Разрешённый магазин: ${storeDescription}.`:" Магазин/его ID не удалось подтвердить."} Скачай диагностику ниже — в ней есть список tools, их схемы и первый необработанный ответ каталога.`,"error");
+   else setPriceUpdateStatus(`Транспорт MCP отработал для ${targets.length} активных позиций, но приложение не извлекло из ответа карточки с ценами. Это не обновление цен: смета не изменена.${storeDescription?` Разрешённый магазин: ${storeDescription}.`:" Магазин/его ID не удалось подтвердить."} Нажми расположенную ниже кнопку «Проверить MCP и скачать JSON» и приложи полученный файл. Панель диагностики находится прямо под этим сообщением.`,"error");
    renderMcpDiagnostics();renderPriceUpdatePanel();save();
  }catch(err){
    console.error(err);let message=String(err?.message||err);
@@ -1088,8 +1114,78 @@ document.getElementById("exportXlsx").addEventListener("click",exportXlsx);
 
 document.getElementById("resetBtn").addEventListener("click",()=>{if(!confirm("Вернуть исходную смету и убрать все изменения?"))return;state={config:clone(DEFAULT_DATA.config),items:clone(DEFAULT_DATA.items),qty:Object.fromEntries(DEFAULT_DATA.items.map(x=>[x.id,x.q26])),prices:Object.fromEntries(DEFAULT_DATA.items.map(x=>[x.id,x.price])),selectedOffers:{},bought:{},buyer:{},actualTotals:{},actualOverrides:{},priceHistory:[],priceMeta:{},pendingPriceUpdates:[]};renderCategories();updateSummary();renderPriceUpdatePanel();save();});
 function download(filename,content,type){const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-function renderMcpDiagnostics(){const preview=document.getElementById("mcpDiagnosticPreview");if(!preview)return;const compact={startedAt:mcpDiagnostics.startedAt,address:mcpDiagnostics.addressLabel,protocolVersion:mcpDiagnostics.protocolVersion,tools:(mcpDiagnostics.tools||[]).map(t=>({name:t.name,inputSchema:t.inputSchema})),selectedStore:mcpDiagnostics.selectedStore,searchScope:mcpDiagnostics.searchScope,resolveError:mcpDiagnostics.resolveError,initialize:mcpDiagnostics.initialize,toolListTransport:mcpDiagnostics.toolListTransport,resolve:mcpDiagnostics.resolve,firstProductSearch:mcpDiagnostics.firstProductSearch,transport:mcpDiagnostics.transport};preview.textContent=JSON.stringify(compact,null,2).slice(0,12000);}
-document.getElementById("downloadMcpDiagnostics")?.addEventListener("click",()=>{renderMcpDiagnostics();download("lenta-mcp-diagnostics.json",JSON.stringify(mcpDiagnostics,null,2),"application/json;charset=utf-8");});
+function renderMcpDiagnostics(){
+ const preview=document.getElementById("mcpDiagnosticPreview");
+ const status=document.getElementById("mcpDiagnosticStatus");
+ const compact={startedAt:mcpDiagnostics.startedAt,completedAt:mcpDiagnostics.completedAt,address:mcpDiagnostics.addressLabel,health:mcpDiagnostics.health,protocolVersion:mcpDiagnostics.protocolVersion,tools:(mcpDiagnostics.tools||[]).map(t=>({name:t.name,description:t.description,inputSchema:t.inputSchema})),selectedStore:mcpDiagnostics.selectedStore,searchScope:mcpDiagnostics.searchScope,resolveError:mcpDiagnostics.resolveError,diagnosticError:mcpDiagnostics.diagnosticError,initialize:mcpDiagnostics.initialize,toolListTransport:mcpDiagnostics.toolListTransport,resolve:mcpDiagnostics.resolve,firstProductSearch:mcpDiagnostics.firstProductSearch,productSearchProbe:mcpDiagnostics.productSearchProbe,transport:mcpDiagnostics.transport};
+ if(preview)preview.textContent=JSON.stringify(compact,null,2).slice(0,16000);
+ if(status){
+   const parts=[];
+   if(mcpDiagnostics.health?.ok)parts.push("Локальный прокси доступен");
+   if(mcpDiagnostics.protocolVersion)parts.push("MCP protocol "+mcpDiagnostics.protocolVersion);
+   if(mcpDiagnostics.tools?.length)parts.push(mcpDiagnostics.tools.length+" инструментов");
+   if(mcpDiagnostics.selectedStore?.store){
+     const st=mcpDiagnostics.selectedStore.store;
+     parts.push((mcpDiagnostics.selectedStore.strategy==="hyper"?"Выбран гипермаркет: ":mcpDiagnostics.selectedStore.strategy==="super_fallback"?"Выбран резервный super: ":"Выбран магазин: ")+(st.name||st.format||"без названия"));
+   }
+   if(mcpDiagnostics.productSearchProbe)parts.push("Пробный поиск: "+mcpDiagnostics.productSearchProbe.candidateCount+" распознанных карточек");
+   if(mcpDiagnostics.diagnosticError)parts.push("Ошибка: "+mcpDiagnostics.diagnosticError);
+   status.textContent=parts.length?parts.join(" · "):"Диагностика ещё не собрана.";
+   status.className="mcp-diagnostic-status"+(mcpDiagnostics.diagnosticError?" error":mcpDiagnostics.productSearchProbe&&mcpDiagnostics.productSearchProbe.candidateCount>0?" success":"");
+ }
+}
+function downloadMcpDiagnosticFile(){
+ renderMcpDiagnostics();
+ download("lenta-mcp-diagnostics.json",JSON.stringify(mcpDiagnostics,null,2),"application/json;charset=utf-8");
+}
+async function runMcpDiagnostics(){
+ const btn=document.getElementById("runMcpDiagnostics");
+ if(btn){btn.disabled=true;btn.textContent="Проверяю MCP…";}
+ mcpSessionId=null;mcpProtocolVersion=null;mcpRequestId=0;
+ mcpDiagnostics={startedAt:new Date().toISOString(),addressLabel:"Пермь (точный адрес скрыт)",protocolVersion:null,health:null,tools:[],initialize:null,toolListTransport:null,resolve:null,selectedStore:null,searchScope:null,firstProductSearch:null,productSearchProbe:null,resolveError:null,diagnosticError:null,transport:[]};
+ const status=document.getElementById("mcpDiagnosticStatus");
+ if(status){status.textContent="Проверяю прокси, MCP tools, формат гипермаркета и один товар из текущей корзины. Смета не изменяется.";status.className="mcp-diagnostic-status";}
+ try{
+   const healthResponse=await fetch(LENTA_HEALTH_URL,{cache:"no-store"});
+   let health={};
+   try{health=await healthResponse.json();}catch(_){}
+   mcpDiagnostics.health={httpStatus:healthResponse.status,...health};
+   if(!healthResponse.ok||!health?.ok)throw new Error("Локальный /health не подтвердил запуск прокси.");
+   const tools=await initializeLentaMcp();
+   const resolveTool=findMcpTool(tools,[/storefront_resolve_store/i,/resolve_store/i]);
+   const searchTool=findMcpTool(tools,[/storefront_products_search/i,/products_search/i,/product_search/i]);
+   mcpDiagnostics.selectedToolNames={resolve:resolveTool?.name||null,search:searchTool?.name||null};
+   let storeId=null;
+   if(resolveTool){
+     try{
+       const resolved=await callMcpTool(resolveTool,{address:LENTA_ADDRESS});
+       const choice=chooseBasketStore(collectRoots(resolved));
+       storeId=choice.storeId;
+       mcpDiagnostics.selectedStore=choice;
+     }catch(err){mcpDiagnostics.resolveError=String(err?.message||err);}
+   }else mcpDiagnostics.resolveError="MCP tools/list не содержит storefront_resolve_store.";
+   if(!searchTool)throw new Error("MCP не вернул инструмент storefront_products_search.");
+   const schemaProbe=schemaArgs(searchTool,{query:"[probe]",address:LENTA_ADDRESS,storeId});
+   const storeIdKeys=Object.entries(schemaProbe).filter(([k,v])=>/store|hub|shop|location.?id/i.test(k)&&storeId!==null&&String(v)===String(storeId)).map(([k])=>k);
+   const addressKeys=Object.entries(schemaProbe).filter(([k,v])=>/address|delivery.?address|postal.?address/i.test(k)&&v===LENTA_ADDRESS).map(([k])=>k);
+   mcpDiagnostics.searchScope={storeIdParameterNames:storeIdKeys,addressParameterNames:addressKeys,storeIdSent:storeIdKeys.length>0,addressSent:addressKeys.length>0,selectedStoreId:storeId,policy:"hyper first for bulk basket; super fallback; then other food hub; never apply other/unknown city"};
+   const probeItem=state.items.find(it=>itemQty(it)>0&&!/(алкогол|водк|виск|пив|вин|сидр|коньяк)/i.test((it.category||"")+" "+(it.name||"")));
+   if(probeItem){
+     const probeResult=await callMcpTool(searchTool,{query:probeItem.name,address:LENTA_ADDRESS,storeId});
+     const candidates=collectRoots(probeResult).flatMap(root=>extractProductCandidates(root,probeItem));
+     mcpDiagnostics.productSearchProbe={query:probeItem.name,candidateCount:candidates.length,candidates:candidates.slice(0,5).map(x=>({name:x.name,price:x.price,rawPrice:x.rawPrice,unit:x.unit,priceBasis:x.priceBasis,location:x.location,store:x.store,url:x.url,score:x.score}))};
+   }else mcpDiagnostics.productSearchProbe={query:null,candidateCount:0,note:"Нет активной позиции для пробного поиска."};
+ }catch(err){
+   mcpDiagnostics.diagnosticError=String(err?.message||err);
+ }finally{
+   mcpDiagnostics.completedAt=new Date().toISOString();
+   renderMcpDiagnostics();
+   downloadMcpDiagnosticFile();
+   if(btn){btn.disabled=false;btn.textContent="Проверить MCP и скачать JSON";}
+ }
+}
+document.getElementById("runMcpDiagnostics")?.addEventListener("click",runMcpDiagnostics);
+document.getElementById("downloadMcpDiagnostics")?.addEventListener("click",downloadMcpDiagnosticFile);
 document.getElementById("exportJson").addEventListener("click",()=>download("smeta-prazdnik-perm.json",JSON.stringify(state,null,2),"application/json"));
  document.getElementById("exportCsv").addEventListener("click",()=>{const header=["Категория","Позиция","Количество","Единица","Цена за единицу","Плановая сумма","Магазин/вариант","Ссылка на источник","Куплено","Кто купил","Фактически потрачено","Последняя проверка цены","Статус цены","Пояснение","Источник цены"];const lines=[header,...state.items.map(it=>[it.category,it.name,itemQty(it),it.unit,itemPrice(it),itemTotal(it),state.selectedOffers[it.id]?.store||"",state.selectedOffers[it.id]?.url||it.url||"",state.bought[it.id]?"Да":"Нет",state.bought[it.id]?(state.buyer?.[it.id]||""):"",state.bought[it.id]?(state.actualTotals[it.id]||0):"",state.priceMeta?.[it.id]?.checkedAt||"",it.priceStatus||state.selectedOffers[it.id]?.priceStatus||"не указан",it.note||"",state.selectedOffers[it.id]?.source||it.source||""])];const csv=lines.map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(";")).join("\r\n");download("smeta-prazdnik-perm.csv","\ufeff"+csv,"text/csv;charset=utf-8");});
 document.getElementById("importBtn").addEventListener("click",()=>document.getElementById("importFile").click());
